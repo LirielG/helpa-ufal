@@ -329,7 +329,7 @@ export function ResetPassword() {
             type="submit"
             size="lg"
             isLoading={isResetting}
-            variant="navy"
+            variant="primary"
           >
             Redefinir senha
           </Button>
@@ -385,7 +385,7 @@ export function ResetPassword() {
             type="submit"
             size="lg"
             isLoading={isVerifying || isAutoVerifying}
-            variant="navy"
+            variant="primary"
           >
             Continuar
           </Button>
