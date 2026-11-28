@@ -98,6 +98,27 @@ describe("Modal", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("unlocks page scrolling when nested modals close together", async () => {
+    function BothClose() {
+      const [open, setOpen] = useState(true);
+      if (!open) return null;
+      return (
+        <>
+          <TestModal title="Externo" onClose={vi.fn()} />
+          <TestModal title="Interno" onClose={() => setOpen(false)} />
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    render(<BothClose />);
+    expect(document.body.style.overflow).toBe("hidden");
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("");
+  });
+
   it("uses the medium width by default and the wide one on request", () => {
     const { unmount } = render(<TestModal title="Médio" onClose={vi.fn()} />);
     expect(screen.getByRole("dialog")).toHaveClass("max-w-md");

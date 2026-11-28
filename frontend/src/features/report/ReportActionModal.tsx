@@ -205,6 +205,7 @@ function ReportActionDialog({
               size="lg"
               className="flex-1 rounded-full px-8 py-3"
               onClick={onClose}
+              disabled={isSubmitting}
             >
               Cancelar
             </Button>
