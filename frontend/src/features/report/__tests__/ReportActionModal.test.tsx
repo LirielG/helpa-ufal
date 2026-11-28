@@ -9,6 +9,7 @@ import { ReportActionModal } from "../ReportActionModal";
 
 const ACTION_ID = "act-report";
 const REPORTS_URL = `${API}/activities/${ACTION_ID}/reports`;
+const REPORTED_TOAST = "Denúncia registrada. A equipe vai analisar a ação.";
 
 const REPORT_REASON_VALUES = [
   "SPAM",
@@ -55,13 +56,20 @@ function captureReports(
  * The modal moves focus inside itself on the next animation frame; waiting for
  * that keeps it from pulling focus away while a test is typing.
  */
-async function renderModal(props: { onReported?: () => void } = {}) {
+async function renderModal(
+  props: {
+    onReported?: () => void;
+    onClose?: () => void;
+    onRemovedByModeration?: () => void;
+  } = {},
+) {
   const view = render(
     <ReportActionModal
       open
       actionId={ACTION_ID}
-      onClose={vi.fn()}
+      onClose={props.onClose ?? vi.fn()}
       onReported={props.onReported}
+      onRemovedByModeration={props.onRemovedByModeration}
     />,
   );
 
@@ -201,7 +209,7 @@ describe("ReportActionModal", () => {
 
       await user.click(submitButton());
 
-      await screen.findByText("Denúncia registrada");
+      await screen.findByText(REPORTED_TOAST);
       expect(bodies).toEqual([
         { category: "OTHER", description: "a".repeat(500) },
       ]);
@@ -216,7 +224,7 @@ describe("ReportActionModal", () => {
       await user.click(screen.getByRole("radio", { name: "Ação duplicada" }));
       await user.click(submitButton());
 
-      await screen.findByText("Denúncia registrada");
+      await screen.findByText(REPORTED_TOAST);
       expect(bodies).toEqual([{ category: "DUPLICATE" }]);
     });
 
@@ -230,7 +238,7 @@ describe("ReportActionModal", () => {
       await user.type(descriptionField(), "  Data errada  ");
       await user.click(submitButton());
 
-      await screen.findByText("Denúncia registrada");
+      await screen.findByText(REPORTED_TOAST);
       expect(bodies).toEqual([
         { category: "MISINFORMATION", description: "Data errada" },
       ]);
@@ -246,7 +254,8 @@ describe("ReportActionModal", () => {
         return reportCreated(body);
       });
       const onReported = vi.fn();
-      const { user } = await renderModal({ onReported });
+      const onClose = vi.fn();
+      const { user } = await renderModal({ onReported, onClose });
 
       await user.click(
         screen.getByRole("radio", { name: "Spam ou divulgação indevida" }),
@@ -256,15 +265,15 @@ describe("ReportActionModal", () => {
       expect(
         await screen.findByRole("button", { name: "Carregando..." }),
       ).toBeDisabled();
-      expect(screen.queryByText("Denúncia registrada")).not.toBeInTheDocument();
+      expect(screen.queryByText(REPORTED_TOAST)).not.toBeInTheDocument();
       expect(onReported).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
 
       release();
 
-      expect(
-        await screen.findByText("Denúncia registrada"),
-      ).toBeInTheDocument();
+      expect(await screen.findByText(REPORTED_TOAST)).toBeInTheDocument();
       expect(onReported).toHaveBeenCalledOnce();
+      expect(onClose).toHaveBeenCalledOnce();
     });
 
     it("registers a single report on a double click", async () => {
@@ -277,13 +286,13 @@ describe("ReportActionModal", () => {
       await user.click(screen.getByRole("radio", { name: "Ação duplicada" }));
       await user.dblClick(submitButton());
 
-      await screen.findByText("Denúncia registrada");
+      await screen.findByText(REPORTED_TOAST);
       expect(bodies).toHaveLength(1);
     });
   });
 
   describe("errors", () => {
-    it("tells the user the action was already reported on 409", async () => {
+    it("closes with the already-reported toast and marks the action reported on 409", async () => {
       captureReports(() =>
         HttpResponse.json(
           { message: "You have already reported this activity." },
@@ -291,7 +300,8 @@ describe("ReportActionModal", () => {
         ),
       );
       const onReported = vi.fn();
-      const { user } = await renderModal({ onReported });
+      const onClose = vi.fn();
+      const { user } = await renderModal({ onReported, onClose });
 
       await user.click(screen.getByRole("radio", { name: "Ação duplicada" }));
       await user.click(submitButton());
@@ -299,9 +309,40 @@ describe("ReportActionModal", () => {
       expect(
         await screen.findByText("Você já denunciou esta ação."),
       ).toBeInTheDocument();
-      expect(submitButton()).toBeDisabled();
-      expect(screen.queryByText("Denúncia registrada")).not.toBeInTheDocument();
+      expect(screen.queryByText(REPORTED_TOAST)).not.toBeInTheDocument();
       expect(onReported).toHaveBeenCalledOnce();
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it("closes with the removed toast and notifies the caller on 410", async () => {
+      captureReports(() =>
+        HttpResponse.json(
+          {
+            status: 410,
+            code: "ACTIVITY_REMOVED",
+            message: "This activity was removed by moderation.",
+          },
+          { status: 410 },
+        ),
+      );
+      const onRemovedByModeration = vi.fn();
+      const onReported = vi.fn();
+      const onClose = vi.fn();
+      const { user } = await renderModal({
+        onClose,
+        onRemovedByModeration,
+        onReported,
+      });
+
+      await user.click(screen.getByRole("radio", { name: "Ação duplicada" }));
+      await user.click(submitButton());
+
+      expect(
+        await screen.findByText("Esta ação foi removida pela moderação."),
+      ).toBeInTheDocument();
+      expect(onRemovedByModeration).toHaveBeenCalledOnce();
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(onReported).not.toHaveBeenCalled();
     });
 
     it.each([0, 500])(
@@ -335,7 +376,7 @@ describe("ReportActionModal", () => {
         );
 
         expect(
-          await screen.findByText("Denúncia registrada"),
+          await screen.findByText(REPORTED_TOAST),
         ).toBeInTheDocument();
         expect(attempts).toBe(2);
       },

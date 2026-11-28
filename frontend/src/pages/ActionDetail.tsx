@@ -47,9 +47,8 @@ function ActionDetailView({ id }: { id: string | undefined }) {
   const [showModal, setShowModal] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
-  // No route tells whether the user already reported this action, so this
-  // only reflects what happened while the page is open; a reload falls back
-  // to the 409 shown by the modal.
+  // Set when a report goes through while the page is open. After a reload the
+  // detail's reportedByMe carries the state instead.
   const [isReported, setIsReported] = useState(false);
 
   // Stable references: the modal's effect depends on onClose.
@@ -293,7 +292,7 @@ function ActionDetailView({ id }: { id: string | undefined }) {
                     isAuthenticated &&
                     user?.id !== action.authorId && (
                       <ReportActionButton
-                        reported={isReported}
+                        reported={isReported || action.reportedByMe === true}
                         onClick={() => setShowReportModal(true)}
                         className="self-center"
                       />
