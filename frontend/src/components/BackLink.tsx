@@ -6,7 +6,6 @@ export interface BackLinkProps {
   fallbackTo?: string;
   variant?: "default" | "light";
   onClick?: () => void;
-  className?: string;
 }
 
 const VARIANT_CLASSES: Record<NonNullable<BackLinkProps["variant"]>, string> = {
@@ -20,7 +19,6 @@ export function BackLink({
   fallbackTo = "/dashboard",
   variant = "default",
   onClick,
-  className = "",
 }: BackLinkProps) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -66,7 +64,7 @@ export function BackLink({
     <Link
       to={fallbackTo}
       onClick={handleClick}
-      className={`inline-flex items-center text-sm font-medium hover:underline underline-offset-4 transition-colors rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 ${VARIANT_CLASSES[variant]} ${className}`.trim()}
+      className={`inline-flex items-center text-sm font-medium hover:underline underline-offset-4 transition-colors rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 ${VARIANT_CLASSES[variant]}`}
     >
       {displayLabel}
     </Link>

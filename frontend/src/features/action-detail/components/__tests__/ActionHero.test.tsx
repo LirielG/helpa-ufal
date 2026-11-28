@@ -33,7 +33,7 @@ describe("ActionHero", () => {
 
     expect(backLink).toBeInTheDocument();
     expect(categoryTag).toBeInTheDocument();
-    // BackLink sits immediately to the left of the category tag on the same row.
+    expect(backLink.parentElement).toBe(categoryTag.parentElement);
     expect(
       backLink.compareDocumentPosition(categoryTag) &
         Node.DOCUMENT_POSITION_FOLLOWING,
