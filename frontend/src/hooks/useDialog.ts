@@ -6,15 +6,24 @@ interface UseDialogOptions {
   getFallbackFocus?: () => HTMLElement | null;
 }
 
+// Open dialogs in mount order. Every dialog listens to Escape on window, so
+// without this a nested dialog (e.g. "Descartar esta ação?" over the create
+// form) would close together with the one underneath it.
+const openDialogs: symbol[] = [];
+
 export function useDialog({
   onClose,
   closeDisabled = false,
   getFallbackFocus,
 }: UseDialogOptions) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const tokenRef = useRef<symbol | null>(null);
 
   const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key === "Escape" && !closeDisabled) {
+    if (event.key !== "Escape") return;
+
+    const isTopmost = openDialogs[openDialogs.length - 1] === tokenRef.current;
+    if (isTopmost && !closeDisabled) {
       onClose();
     }
   });
@@ -33,6 +42,10 @@ export function useDialog({
   );
 
   useEffect(() => {
+    const token = Symbol("dialog");
+    tokenRef.current = token;
+    openDialogs.push(token);
+
     const previousActiveElement = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -40,6 +53,10 @@ export function useDialog({
     window.addEventListener("keydown", handleKeyDown);
 
     const frame = requestAnimationFrame(() => {
+      // The user may already have clicked into a field before this frame
+      // runs; moving focus then would send their typing to another element.
+      if (dialogRef.current?.contains(document.activeElement)) return;
+
       const firstFocusable = dialogRef.current?.querySelector<HTMLElement>(
         'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
       );
@@ -47,6 +64,7 @@ export function useDialog({
     });
 
     return () => {
+      openDialogs.splice(openDialogs.indexOf(token), 1);
       cancelAnimationFrame(frame);
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
