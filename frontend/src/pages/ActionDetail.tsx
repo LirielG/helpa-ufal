@@ -1,8 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Link, useParams, useNavigate } from "react-router";
-import { DashboardShell } from "../features/dashboard/components/DashboardShell";
-import { DashboardHeader } from "../features/dashboard/components/DashboardHeader";
-import { Footer } from "../components/Footer";
 import { Button } from "../components/Button";
 import { BackLink } from "../components/BackLink";
 import { Alert } from "../components/Alert";
@@ -184,7 +181,7 @@ function ActionDetailView({ id }: { id: string | undefined }) {
   );
 
   return (
-    <DashboardShell header={<DashboardHeader />} footer={<Footer />}>
+    <>
       <PageTitle
         title={isRemoved ? "Ação removida" : (action?.title ?? "Ação")}
       />
@@ -326,6 +323,6 @@ function ActionDetailView({ id }: { id: string | undefined }) {
           />
         </>
       )}
-    </DashboardShell>
+    </>
   );
 }

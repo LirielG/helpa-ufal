@@ -1,5 +1,7 @@
 export { Login } from "./Login";
 export { Register } from "./Register";
+export { ForgotPassword } from "./ForgotPassword";
+export { ResetPassword } from "./ResetPassword";
 export { Dashboard } from "./Dashboard";
 export { Home } from "./Home";
 export { ActionDetail } from "./ActionDetail";
@@ -10,4 +12,5 @@ export { EnrollmentsPage } from "./EnrollmentsPage";
 export { CertificateValidation } from "./CertificateValidation";
 export { ModerationPage } from "./ModerationPage";
 export { MyActivities } from "./MyActivities";
+export { MyCertificates } from "./MyCertificates";
 export { HowItWorks } from "./HowItWorks";
