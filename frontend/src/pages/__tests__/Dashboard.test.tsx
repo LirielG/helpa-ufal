@@ -722,154 +722,156 @@ describe("Dashboard", () => {
     });
   });
 
-describe("status filter", () => {
-  /** One action per status, so every cut the API makes is told apart. */
-  const actionsByStatus = (
-    ["OPEN", "IN_PROGRESS", "COMPLETED", "CANCELLED"] as const
-  ).map((status) => ({
-    ...mockApiActivities.items[0],
-    id: `action-${status}`,
-    title: `Ação ${status}`,
-    status,
-  }));
+  describe("status filter", () => {
+    /** One action per status, so every cut the API makes is told apart. */
+    const actionsByStatus = (
+      ["OPEN", "IN_PROGRESS", "COMPLETED", "CANCELLED"] as const
+    ).map((status) => ({
+      ...mockApiActivities.items[0],
+      id: `action-${status}`,
+      title: `Ação ${status}`,
+      status,
+    }));
 
-  function serveByStatus(): URLSearchParams[] {
-    return serveActivities((params) => {
-      const status = params.get("status");
-      if (status === "ALL") return actionsByStatus;
-      const effectiveStatus = status ?? "OPEN";
-      return actionsByStatus.filter(
-        (action) => action.status === effectiveStatus,
-      );
-    });
-  }
+    function serveByStatus(): URLSearchParams[] {
+      return serveActivities((params) => {
+        const status = params.get("status");
+        if (status === "ALL") return actionsByStatus;
+        const effectiveStatus = status ?? "OPEN";
+        return actionsByStatus.filter(
+          (action) => action.status === effectiveStatus,
+        );
+      });
+    }
 
-  function statusSelect() {
-    return screen.getByRole("combobox", { name: "Situação" });
-  }
+    function statusSelect() {
+      return screen.getByRole("combobox", { name: "Situação" });
+    }
 
-  function cardTitles() {
-    return screen
-      .getAllByRole("heading", { level: 3 })
-      .map((heading) => heading.textContent);
-  }
+    function cardTitles() {
+      return screen
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent);
+    }
 
-  it.each([
-    ["Em andamento", "Em Andamento", "IN_PROGRESS"],
-    ["Concluídas", "Finalizada", "COMPLETED"],
-    ["Canceladas", "Cancelada", "CANCELLED"],
-  ] as const)(
-    "asks the API for the %s cut and badges its cards with %s",
-    async (optionLabel, badgeLabel, status) => {
+    it.each([
+      ["Em andamento", "Em Andamento", "IN_PROGRESS"],
+      ["Concluídas", "Finalizada", "COMPLETED"],
+      ["Canceladas", "Cancelada", "CANCELLED"],
+    ] as const)(
+      "asks the API for the %s cut and badges its cards with %s",
+      async (optionLabel, badgeLabel, status) => {
+        const requests = serveByStatus();
+        const { user } = renderDashboard();
+
+        await screen.findByRole("heading", { level: 3, name: "Ação OPEN" });
+
+        await user.selectOptions(statusSelect(), optionLabel);
+
+        await waitFor(() => {
+          expect(cardTitles()).toEqual([`Ação ${status}`]);
+        });
+        expect(requests.at(-1)?.get("status")).toBe(status);
+        expect(
+          screen.getByText(badgeLabel, { selector: "span" }),
+        ).toBeVisible();
+      },
+    );
+
+    it("sends the status and the action type in the same request", async () => {
       const requests = serveByStatus();
       const { user } = renderDashboard();
 
       await screen.findByRole("heading", { level: 3, name: "Ação OPEN" });
 
-      await user.selectOptions(statusSelect(), optionLabel);
+      await user.selectOptions(statusSelect(), "IN_PROGRESS");
+      await user.selectOptions(
+        screen.getByRole("combobox", { name: "Tipos de ação" }),
+        "LECTURE",
+      );
 
       await waitFor(() => {
-        expect(cardTitles()).toEqual([`Ação ${status}`]);
+        expect(requests.at(-1)?.get("type")).toBe("LECTURE");
       });
-      expect(requests.at(-1)?.get("status")).toBe(status);
-      expect(screen.getByText(badgeLabel, { selector: "span" })).toBeVisible();
-    },
-  );
-
-  it("sends the status and the action type in the same request", async () => {
-    const requests = serveByStatus();
-    const { user } = renderDashboard();
-
-    await screen.findByRole("heading", { level: 3, name: "Ação OPEN" });
-
-    await user.selectOptions(statusSelect(), "IN_PROGRESS");
-    await user.selectOptions(
-      screen.getByRole("combobox", { name: "Tipos de ação" }),
-      "LECTURE",
-    );
-
-    await waitFor(() => {
-      expect(requests.at(-1)?.get("type")).toBe("LECTURE");
-    });
-    expect(requests.at(-1)?.get("status")).toBe("IN_PROGRESS");
-  });
-
-  it("sends status=ALL when 'Todas' is chosen and drops `status` when returning to 'Inscrições abertas'", async () => {
-    const requests = serveByStatus();
-    const { user } = renderDashboard();
-
-    await screen.findByRole("heading", { level: 3, name: "Ação OPEN" });
-
-    await user.selectOptions(statusSelect(), "Todas");
-    await waitFor(() => {
-      expect(cardTitles()).toHaveLength(actionsByStatus.length);
-    });
-    expect(requests.at(-1)?.get("status")).toBe("ALL");
-
-    await user.selectOptions(statusSelect(), "Inscrições abertas");
-
-    await waitFor(() => {
-      expect(cardTitles()).toEqual(["Ação OPEN"]);
-    });
-    expect(requests.at(-1)?.has("status")).toBe(false);
-  });
-
-  it("restarts the pagination at page 1 when the status changes", async () => {
-    const requests = serveActivities(() => catalogue);
-    const { user } = renderDashboard();
-
-    await screen.findByRole("heading", { level: 3, name: "Ação 1" });
-
-    await user.click(screen.getByRole("button", { name: "Próxima página" }));
-    await waitFor(() => {
-      expect(requests.at(-1)?.get("page")).toBe("2");
+      expect(requests.at(-1)?.get("status")).toBe("IN_PROGRESS");
     });
 
-    await user.selectOptions(statusSelect(), "COMPLETED");
+    it("sends status=ALL when 'Todas' is chosen and drops `status` when returning to 'Inscrições abertas'", async () => {
+      const requests = serveByStatus();
+      const { user } = renderDashboard();
 
-    await waitFor(() => {
-      expect(requests.at(-1)?.get("status")).toBe("COMPLETED");
+      await screen.findByRole("heading", { level: 3, name: "Ação OPEN" });
+
+      await user.selectOptions(statusSelect(), "Todas");
+      await waitFor(() => {
+        expect(cardTitles()).toHaveLength(actionsByStatus.length);
+      });
+      expect(requests.at(-1)?.get("status")).toBe("ALL");
+
+      await user.selectOptions(statusSelect(), "Inscrições abertas");
+
+      await waitFor(() => {
+        expect(cardTitles()).toEqual(["Ação OPEN"]);
+      });
+      expect(requests.at(-1)?.has("status")).toBe(false);
     });
-    expect(requests.at(-1)?.get("page")).toBe("1");
-  });
 
-  it("shows the filtered empty state when no action has the status", async () => {
-    serveActivities((params) => (params.has("status") ? [] : catalogue));
-    const { user } = renderDashboard();
+    it("restarts the pagination at page 1 when the status changes", async () => {
+      const requests = serveActivities(() => catalogue);
+      const { user } = renderDashboard();
 
-    await screen.findByRole("heading", { level: 3, name: "Ação 1" });
+      await screen.findByRole("heading", { level: 3, name: "Ação 1" });
 
-    await user.selectOptions(statusSelect(), "CANCELLED");
+      await user.click(screen.getByRole("button", { name: "Próxima página" }));
+      await waitFor(() => {
+        expect(requests.at(-1)?.get("page")).toBe("2");
+      });
 
-    expect(
-      await screen.findByText("Nenhuma ação corresponde a esses filtros."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Limpar filtros" }),
-    ).toBeInTheDocument();
-  });
+      await user.selectOptions(statusSelect(), "COMPLETED");
 
-  it("shows the error state when the status request fails", async () => {
-    server.use(
-      http.get("*/activities", ({ request }) =>
-        new URL(request.url).searchParams.has("status")
-          ? new HttpResponse(null, { status: 500 })
-          : HttpResponse.json(mockApiActivities),
-      ),
-    );
-    const { user } = renderDashboard();
+      await waitFor(() => {
+        expect(requests.at(-1)?.get("status")).toBe("COMPLETED");
+      });
+      expect(requests.at(-1)?.get("page")).toBe("1");
+    });
 
-    await screen.findAllByRole("heading", { name: "Oficina de React" });
+    it("shows the filtered empty state when no action has the status", async () => {
+      serveActivities((params) => (params.has("status") ? [] : catalogue));
+      const { user } = renderDashboard();
 
-    await user.selectOptions(statusSelect(), "COMPLETED");
+      await screen.findByRole("heading", { level: 3, name: "Ação 1" });
 
-    expect(
-      await screen.findByText("Não foi possível carregar as ações"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Tentar de novo" }),
-    ).toBeInTheDocument();
-  });
+      await user.selectOptions(statusSelect(), "CANCELLED");
+
+      expect(
+        await screen.findByText("Nenhuma ação corresponde a esses filtros."),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Limpar filtros" }),
+      ).toBeInTheDocument();
+    });
+
+    it("shows the error state when the status request fails", async () => {
+      server.use(
+        http.get("*/activities", ({ request }) =>
+          new URL(request.url).searchParams.has("status")
+            ? new HttpResponse(null, { status: 500 })
+            : HttpResponse.json(mockApiActivities),
+        ),
+      );
+      const { user } = renderDashboard();
+
+      await screen.findAllByRole("heading", { name: "Oficina de React" });
+
+      await user.selectOptions(statusSelect(), "COMPLETED");
+
+      expect(
+        await screen.findByText("Não foi possível carregar as ações"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Tentar de novo" }),
+      ).toBeInTheDocument();
+    });
   });
 });
 

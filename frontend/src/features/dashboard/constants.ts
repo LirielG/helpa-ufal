@@ -7,7 +7,7 @@ import type {
 import type { StatusFilterValue } from "./types";
 
 /*** `area` is free text in the API and is rendered as-is on the action detail,
-- so the stored value is the label itself.
+ * so the stored value is the label itself.
  */
 export const ACTION_TYPE_LABELS: Record<ActivityType, string> = {
   EXTENSION: "Ação de extensão",

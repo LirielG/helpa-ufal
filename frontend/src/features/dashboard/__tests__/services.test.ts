@@ -33,6 +33,22 @@ function captureParams(): URLSearchParams[] {
 }
 
 describe("fetchActions", () => {
+  it("sends the chosen action type as the API enum", async () => {
+    const requests = captureParams();
+
+    await fetchActions({ ...NO_FILTERS, actionType: "LECTURE" });
+
+    expect(requests[0].get("type")).toBe("LECTURE");
+  });
+
+  it("sends the chosen area as its own text", async () => {
+    const requests = captureParams();
+
+    await fetchActions({ ...NO_FILTERS, area: "Saúde" });
+
+    expect(requests[0].get("area")).toBe("Saúde");
+  });
+
   it("sends no `status` when the default 'OPEN' filter is chosen", async () => {
     const requests = captureParams();
 

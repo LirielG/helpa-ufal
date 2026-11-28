@@ -90,6 +90,9 @@ export function FeedSection({ debounceMs = 400 }: FeedSectionProps) {
     setPage(1);
   }, [setSearchParams]);
 
+  // The field stays controlled by what was typed while the request trails it.
+  // Debouncing `filters` as a whole would delay the selects too, which filter
+  // on the spot.
   const { area, actionType } = localFilters;
   const search = useDebouncedValue(localFilters.search ?? "", debounceMs);
 
@@ -108,6 +111,9 @@ export function FeedSection({ debounceMs = 400 }: FeedSectionProps) {
 
   const showHelpaFeed = useCallback(() => changeFeed("helpa"), [changeFeed]);
 
+  // Typing fires a request per debounce window, and those can settle out of
+  // order. Only the newest one is allowed to touch the screen, so an abandoned
+  // response can neither bring back a stale list nor erase a fresher error.
   const latestRequest = useRef(0);
 
   const loadActions = useCallback(() => {
