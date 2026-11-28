@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "@/components/Button";
 import { MapPin, Calendar, CircleCheck, Download } from "lucide-react";
 import { ApiError } from "@/services/apiError";
 import { downloadCertificate } from "../../services";
@@ -110,15 +111,17 @@ export function CompletedCard({ activity }: { activity: UserActivity }) {
                 </span>
               </p>
               {!isUnavailable && (
-                <button
+                <Button
                   type="button"
+                  variant="primary"
+                  size="sm"
                   onClick={handleDownload}
                   disabled={isDownloading}
-                  className="flex items-center gap-2 px-4 py-1.5 bg-[#1B75BB] text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex items-center gap-2"
                 >
                   <Download className="size-4 shrink-0" />
                   {isDownloading ? "Baixando..." : "Baixar certificado"}
-                </button>
+                </Button>
               )}
             </div>
             {downloadError && (

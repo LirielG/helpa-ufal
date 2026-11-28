@@ -26,7 +26,9 @@ describe("HowItWorksSection", () => {
     render(<HowItWorksSection />);
 
     expect(
-      screen.getByText(/apenas se inscrever ou concluir a ação não gera certificado/i),
+      screen.getByText(
+        /apenas se inscrever ou concluir a ação não gera certificado/i,
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(

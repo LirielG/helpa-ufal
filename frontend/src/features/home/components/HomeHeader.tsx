@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Button } from "@/components/Button";
 import { useLocation, useNavigate } from "react-router";
 import { Menu, X } from "lucide-react";
 import helpaBlueLogo from "../../../assets/helpa-logo-blue-text.svg";
@@ -91,21 +92,23 @@ export function HomeHeader() {
         </nav>
 
         <div className="hidden md:flex items-center gap-2 lg:gap-3">
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => navigate("/login")}
-            className="px-4 lg:px-5 py-2 text-sm lg:text-[15px] xl:text-[16px] font-semibold tracking-[0.5px] text-[#000A1E] rounded-lg hover:bg-gray-100 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A]"
           >
             Entrar
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="primary"
+            size="sm"
             onClick={() => navigate("/register")}
-            className="px-5 lg:px-6 py-2.5 text-sm lg:text-[15px] xl:text-[16px] font-semibold tracking-[0.5px] text-white bg-primary rounded-lg shadow-sm hover:bg-primary-hover hover:shadow-md transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A] focus-visible:ring-offset-2"
           >
             Cadastrar-se
-          </button>
+          </Button>
         </div>
 
         <button
@@ -161,27 +164,31 @@ export function HomeHeader() {
           <div className="h-px bg-gray-100" />
 
           <div className="flex flex-col sm:flex-row gap-3 px-1">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 setIsMobileMenuOpen(false);
                 navigate("/login");
               }}
-              className="w-full py-2.5 text-sm font-semibold text-[#000A1E] border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A]"
+              className="w-full"
             >
               Entrar
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant="primary"
+              size="sm"
               onClick={() => {
                 setIsMobileMenuOpen(false);
                 navigate("/register");
               }}
-              className="w-full py-2.5 text-sm font-semibold text-white bg-primary rounded-lg shadow-sm hover:bg-primary-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A] focus-visible:ring-offset-2"
+              className="w-full"
             >
               Cadastrar-se
-            </button>
+            </Button>
           </div>
         </div>
       )}

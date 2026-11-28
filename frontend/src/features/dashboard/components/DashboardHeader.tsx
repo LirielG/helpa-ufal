@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "@/components/Button";
 import { Menu, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import helpaBlueLogo from "../../../assets/helpa-logo-blue-text.svg";
@@ -176,20 +177,22 @@ export function DashboardHeader({
         </nav>
 
         <div className="hidden md:flex items-center gap-3">
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={goToLogin}
-            className="px-4 py-2 text-sm lg:text-[15px] font-semibold text-[#000A1E] rounded-lg hover:bg-gray-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A]"
           >
             {HEADER_LABELS.login}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="primary"
+            size="sm"
             onClick={goToRegister}
-            className="px-5 py-2.5 text-sm lg:text-[15px] font-semibold text-white bg-primary rounded-lg hover:bg-primary-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A]"
           >
             {HEADER_LABELS.register}
-          </button>
+          </Button>
         </div>
 
         <button
@@ -233,20 +236,24 @@ export function DashboardHeader({
             })}
           </nav>
           <div className="flex gap-2 pt-2 border-t border-gray-100">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={goToLogin}
-              className="flex-1 py-2 text-sm font-semibold text-[#000A1E] border border-gray-200 rounded-lg"
+              className="flex-1"
             >
               {HEADER_LABELS.login}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="primary"
+              size="sm"
               onClick={goToRegister}
-              className="flex-1 py-2 text-sm font-semibold text-white bg-primary rounded-lg"
+              className="flex-1"
             >
               {HEADER_LABELS.register}
-            </button>
+            </Button>
           </div>
         </div>
       )}
