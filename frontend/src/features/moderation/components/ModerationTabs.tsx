@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent } from "react";
-import type { ModerationTab } from "../useModerationReports";
+import type { ModerationTab } from "../useReportedActivities";
 
 interface ModerationTabsProps {
   activeTab: ModerationTab;
@@ -8,8 +8,8 @@ interface ModerationTabsProps {
 }
 
 const TABS: ReadonlyArray<{ id: ModerationTab; label: string }> = [
-  { id: "open", label: "Em aberto" },
-  { id: "resolved", label: "Resolvidas" },
+  { id: "open", label: "Abertas" },
+  { id: "decided", label: "Decididas" },
 ];
 
 export function ModerationTabs({

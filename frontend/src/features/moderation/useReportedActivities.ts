@@ -1,20 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ListReportsResponse } from "@/services/contracts/report";
-import { fetchReports, REPORTS_PAGE_LIMIT } from "./services";
+import type {
+  ListReportedActivitiesResponse,
+  ReportedActivityStatus,
+} from "@/services/contracts/moderation";
+import {
+  fetchReportedActivities,
+  REPORTED_ACTIVITIES_PAGE_LIMIT,
+} from "./services";
 import { resolveReportsListError, type ReportsListError } from "./errors";
 
-export type ModerationTab = "open" | "resolved";
+export type ModerationTab = ReportedActivityStatus;
 
 /**
- * Manages the paginated moderation queue across the "open" (`resolved=false`)
- * and "resolved" (`resolved=true`) tabs.
+ * Manages the paginated queue of reported activities across the "open" and
+ * "decided" tabs (`status` of `GET /reported-activities`).
  *
  * Every tab switch triggers a fresh request instead of filtering in memory.
  */
-export function useModerationReports() {
+export function useReportedActivities() {
   const [tab, setTab] = useState<ModerationTab>("open");
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<ListReportsResponse | null>(null);
+  const [data, setData] = useState<ListReportedActivitiesResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<ReportsListError | null>(null);
 
@@ -23,7 +29,7 @@ export function useModerationReports() {
   const latestRequest = useRef(0);
   // Whether the latest request is still in flight. A removal that happens
   // meanwhile must trigger a new fetch, otherwise the pending response could
-  // bring the removed report back or a needed backfill could be lost.
+  // bring the removed activity back or a needed backfill could be lost.
   const isFetching = useRef(false);
 
   const runLoad = useCallback(
@@ -48,17 +54,17 @@ export function useModerationReports() {
       }
 
       const load = (pageToLoad: number) =>
-        fetchReports({
-          resolved: targetTab === "resolved",
+        fetchReportedActivities({
+          status: targetTab,
           page: pageToLoad,
-          limit: REPORTS_PAGE_LIMIT,
+          limit: REPORTED_ACTIVITIES_PAGE_LIMIT,
         });
 
       try {
         let response = await load(targetPage);
         if (!isCurrent()) return;
 
-        // The queue may have shrunk (e.g. another manager resolved reports)
+        // The queue may have shrunk (e.g. another manager decided on activities)
         // so that the requested page no longer exists; fall back to the last
         // page that still holds items.
         if (
@@ -119,9 +125,9 @@ export function useModerationReports() {
   }, [tab, page, runLoad]);
 
   /**
-   * Drops a report from the open tab right away, without a loading state.
+   * Drops an activity from the open tab right away, without a loading state.
    *
-   * Removing an item shifts the server-side offset: the first report of the
+   * Removing an item shifts the server-side offset: the first activity of the
    * next page moves into the current one, even though it was never loaded.
    * So, whenever later pages exist (or a fetch is still in flight), the
    * current page is refetched silently to backfill it and to sync
@@ -129,11 +135,18 @@ export function useModerationReports() {
    * is already accurate and no request is made, unless the page becomes
    * empty, in which case the previous page is loaded.
    */
-  const removeOpenReport = useCallback(
-    (reportId: string) => {
-      if (!data || !data.items.some((item) => item.id === reportId)) return;
+  const removeOpenActivity = useCallback(
+    (activityId: string) => {
+      if (
+        !data ||
+        !data.items.some((item) => item.activity.id === activityId)
+      ) {
+        return;
+      }
 
-      const nextItems = data.items.filter((item) => item.id !== reportId);
+      const nextItems = data.items.filter(
+        (item) => item.activity.id !== activityId,
+      );
       const nextTotal = Math.max(0, data.total - 1);
       const nextTotalPages = Math.max(1, Math.ceil(nextTotal / data.limit));
       const hasLaterPages = page < data.totalPages;
@@ -168,7 +181,8 @@ export function useModerationReports() {
     error,
     selectTab,
     goToPage,
+    /** Also used to resync the page after the server rejects a stale decision. */
     retry,
-    removeOpenReport,
+    removeOpenActivity,
   };
 }

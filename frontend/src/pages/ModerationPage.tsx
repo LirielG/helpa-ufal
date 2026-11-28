@@ -4,10 +4,14 @@ import { Alert } from "@/components/Alert";
 import { Button } from "@/components/Button";
 import { Pagination } from "@/components/Pagination";
 import { ModerationTabs } from "@/features/moderation/components/ModerationTabs";
-import { ReportList } from "@/features/moderation/components/ReportList";
-import { ConfirmResolutionModal } from "@/features/moderation/components/ConfirmResolutionModal";
-import { useModerationReports } from "@/features/moderation/useModerationReports";
-import type { Report } from "@/services/contracts/report";
+import { ReportedActivityList } from "@/features/moderation/components/ReportedActivityList";
+import { ModerationDecisionModal } from "@/features/moderation/components/ModerationDecisionModal";
+import { useReportedActivities } from "@/features/moderation/useReportedActivities";
+import { useAuth } from "@/hooks/useAuth";
+import type {
+  ModerationVerdict,
+  ReportedActivity,
+} from "@/services/contracts/moderation";
 import bgDashboard from "@/assets/bg.svg";
 import { PageTitle } from "../components/PageTitle";
 
@@ -30,11 +34,14 @@ export function ModerationPage() {
     selectTab,
     goToPage,
     retry,
-    removeOpenReport,
-  } = useModerationReports();
+    removeOpenActivity,
+  } = useReportedActivities();
+  const { user } = useAuth();
 
-  const [pendingReport, setPendingReport] = useState<Report | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [pendingDecision, setPendingDecision] = useState<{
+    item: ReportedActivity;
+    verdict: ModerationVerdict;
+  } | null>(null);
 
   const restoreFocusAfterRemoval = () => {
     requestAnimationFrame(() => {
@@ -49,30 +56,23 @@ export function ModerationPage() {
     });
   };
 
-  const handleSelectTab = (nextTab: typeof tab) => {
-    setNotice(null);
-    selectTab(nextTab);
-  };
-
-  const handleResolved = (resolved: Report) => {
-    setPendingReport(null);
-    setNotice(null);
-    removeOpenReport(resolved.id);
-    toast.success("Denúncia marcada como resolvida.");
+  const handleDecided = (activityId: string) => {
+    setPendingDecision(null);
+    removeOpenActivity(activityId);
+    toast.success("Decisão registrada.");
     restoreFocusAfterRemoval();
   };
 
-  const handleNotFound = (reportId: string, message: string) => {
-    setPendingReport(null);
-    setNotice(message);
-    removeOpenReport(reportId);
-    restoreFocusAfterRemoval();
+  const handleStale = (message: string) => {
+    setPendingDecision(null);
+    toast.info(message);
+    retry();
   };
 
   const emptyMessage =
     tab === "open"
-      ? "Nenhuma denúncia em aberto."
-      : "Nenhuma denúncia resolvida.";
+      ? "Nenhuma ação com denúncias abertas."
+      : "Nenhuma ação decidida.";
 
   return (
     <>
@@ -100,7 +100,7 @@ export function ModerationPage() {
               <>
                 <ModerationTabs
                   activeTab={tab}
-                  onChange={handleSelectTab}
+                  onChange={selectTab}
                   panelId={panelId}
                 />
 
@@ -110,22 +110,12 @@ export function ModerationPage() {
                   aria-labelledby={`moderation-tab-${tab}`}
                   className="space-y-6"
                 >
-                  {notice && (
-                    <div role="alert">
-                      <Alert
-                        type="warning"
-                        message={notice}
-                        onClose={() => setNotice(null)}
-                      />
-                    </div>
-                  )}
-
                   {isLoading && (
                     <p
                       className="text-gray-500 text-center py-12"
                       role="status"
                     >
-                      Carregando denúncias…
+                      Carregando ações denunciadas…
                     </p>
                   )}
 
@@ -148,14 +138,13 @@ export function ModerationPage() {
                         </div>
                       ) : (
                         <>
-                          <ReportList
-                            reports={data.items}
-                            onResolve={
+                          <ReportedActivityList
+                            items={data.items}
+                            currentUserId={user?.id}
+                            onDecide={
                               tab === "open"
-                                ? (report) => {
-                                    setNotice(null);
-                                    setPendingReport(report);
-                                  }
+                                ? (item, verdict) =>
+                                    setPendingDecision({ item, verdict })
                                 : undefined
                             }
                           />
@@ -176,12 +165,13 @@ export function ModerationPage() {
         </div>
       </div>
 
-      {pendingReport && (
-        <ConfirmResolutionModal
-          report={pendingReport}
-          onClose={() => setPendingReport(null)}
-          onResolved={handleResolved}
-          onNotFound={handleNotFound}
+      {pendingDecision && (
+        <ModerationDecisionModal
+          item={pendingDecision.item}
+          verdict={pendingDecision.verdict}
+          onClose={() => setPendingDecision(null)}
+          onDecided={() => handleDecided(pendingDecision.item.activity.id)}
+          onStale={handleStale}
         />
       )}
     </>

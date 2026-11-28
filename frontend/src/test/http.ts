@@ -8,7 +8,8 @@ import {
   makeCertificateValidation,
   makeEnrollment,
   makePage,
-  makeReport,
+  makeModerationDecision,
+  makeReportedActivity,
   makeSigaaActivity,
   makeUser,
   makeUserActivityItem,
@@ -111,30 +112,24 @@ export const handlers = [
     HttpResponse.json(makeCertificateValidation()),
   ),
 
-  http.get(`${API}/reports`, ({ request }) => {
-    const resolved =
-      new URL(request.url).searchParams.get("resolved") === "true";
+  http.get(`${API}/reported-activities`, ({ request }) => {
+    const decided =
+      new URL(request.url).searchParams.get("status") === "decided";
 
-    return HttpResponse.json({
-      items: [
-        makeReport({
-          resolvedAt: resolved ? "2026-06-10T12:00:00.000Z" : null,
-        }),
-      ],
-      total: 1,
-      page: 1,
-      limit: 20,
-      totalPages: 1,
-    });
+    return HttpResponse.json(
+      makePage([
+        decided
+          ? makeReportedActivity({
+              openReports: [],
+              decisions: [makeModerationDecision()],
+            })
+          : makeReportedActivity(),
+      ]),
+    );
   }),
 
-  http.put(`${API}/reports/:reportId/resolution`, ({ params }) =>
-    HttpResponse.json(
-      makeReport({
-        id: String(params.reportId),
-        resolvedAt: "2026-06-10T12:00:00.000Z",
-      }),
-    ),
+  http.post(`${API}/activities/:activityId/moderation-decisions`, () =>
+    HttpResponse.json(makeModerationDecision(), { status: 201 }),
   ),
 ];
 

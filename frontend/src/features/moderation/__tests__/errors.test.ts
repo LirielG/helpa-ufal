@@ -5,7 +5,7 @@ import {
   NETWORK_ERROR_STATUS,
 } from "@/services/apiError";
 import {
-  resolveReportResolutionError,
+  resolveModerationDecisionError,
   resolveReportsListError,
 } from "../errors";
 
@@ -60,51 +60,82 @@ describe("moderation error mapping", () => {
     });
   });
 
-  describe("resolveReportResolutionError", () => {
-    it("identifies an expired session on 401", () => {
+  describe("resolveModerationDecisionError", () => {
+    const conflict = (code: string) =>
+      new ApiError(409, "Conflict.", [], { code });
+
+    it("signals session expiry on 401 without a message", () => {
       expect(
-        resolveReportResolutionError(new ApiError(401, "No token provided.")),
+        resolveModerationDecisionError(new ApiError(401, "No token provided.")),
       ).toEqual({ kind: "sessionExpired" });
     });
 
-    it("maps 403 to a non-retryable permission message", () => {
+    it.each([
+      ["NO_OPEN_REPORTS", "Essas denúncias já foram decididas."],
+      [
+        "REPORTS_CHANGED",
+        "As denúncias desta ação mudaram. Confira a lista atualizada.",
+      ],
+    ])("asks to reload the queue on %s", (code, text) => {
+      expect(resolveModerationDecisionError(conflict(code))).toEqual({
+        kind: "stale",
+        text,
+      });
+    });
+
+    it("asks to reload the queue when the activity no longer exists", () => {
       expect(
-        resolveReportResolutionError(
-          new ApiError(403, "User is not a manager."),
+        resolveModerationDecisionError(
+          new ApiError(404, "Activity not found.", [], {
+            code: "ACTIVITY_NOT_FOUND",
+          }),
         ),
+      ).toMatchObject({ kind: "stale" });
+    });
+
+    it("blocks a retry when a completed activity cannot be removed", () => {
+      expect(
+        resolveModerationDecisionError(conflict("ACTIVITY_COMPLETED")),
       ).toEqual({
         kind: "message",
-        text: "Você não tem permissão para resolver esta denúncia.",
+        text: "Ações concluídas não podem ser removidas.",
         canRetry: false,
       });
     });
 
-    it("maps 404 to notFound so the screen drops the missing item", () => {
+    it("tells the author on 403 that another manager must decide", () => {
       expect(
-        resolveReportResolutionError(new ApiError(404, "Report not found.")),
+        resolveModerationDecisionError(
+          new ApiError(
+            403,
+            "Activity authors cannot moderate their own activity.",
+          ),
+        ),
       ).toEqual({
-        kind: "notFound",
-        text: "Denúncia não encontrada. Ela pode ter sido removida.",
+        kind: "message",
+        text: "Outro gestor precisa decidir sobre esta ação.",
+        canRetry: false,
       });
     });
 
-    it.each([NETWORK_ERROR_STATUS, 500])(
-      "maps connection failure (%i) to a retryable message",
-      (status) => {
-        expect(
-          resolveReportResolutionError(new ApiError(status, "boom")),
-        ).toEqual({
-          kind: "message",
-          text: CONNECTION_ERROR_MESSAGE,
-          canRetry: true,
-        });
-      },
-    );
-
-    it("falls back to a generic retryable message for non-ApiError values", () => {
-      expect(resolveReportResolutionError("unexpected")).toEqual({
+    it("maps a connection failure to the shared retryable message", () => {
+      expect(
+        resolveModerationDecisionError(
+          new ApiError(NETWORK_ERROR_STATUS, "Network Error"),
+        ),
+      ).toEqual({
         kind: "message",
-        text: "Não foi possível resolver a denúncia. Tente novamente.",
+        text: CONNECTION_ERROR_MESSAGE,
+        canRetry: true,
+      });
+    });
+
+    it("falls back to a retryable generic message", () => {
+      expect(
+        resolveModerationDecisionError(new ApiError(400, "Invalid body.")),
+      ).toEqual({
+        kind: "message",
+        text: "Não foi possível registrar a decisão. Tente novamente.",
         canRetry: true,
       });
     });
