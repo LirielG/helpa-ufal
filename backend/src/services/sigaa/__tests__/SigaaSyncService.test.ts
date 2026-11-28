@@ -205,6 +205,216 @@ describe("SigaaSyncService", () => {
     });
   });
 
+  describe("syncIfNeeded — background sync", () => {
+    const staleDate = new Date("2020-01-01T00:00:00Z");
+    const storedActivity = { sigaaId: "1" } as never;
+
+    function deferredScrape() {
+      let resolve!: (value: never[]) => void;
+      let reject!: (error: Error) => void;
+      const promise = new Promise<never[]>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    }
+
+    it("returns before the scrape finishes when activities are stored, and scrapes once", async () => {
+      const scrape = deferredScrape();
+      const scraper = mockScraper({
+        scrapeCurrentYearActivities: vi.fn().mockReturnValue(scrape.promise),
+      });
+      const repository = mockRepository({
+        getLatestLastSeenAt: vi.fn().mockResolvedValue(staleDate),
+      });
+      const syncService = new SigaaSyncService({
+        scraperService: scraper,
+        activityRepository: repository,
+        cacheTtlMs: 0,
+        syncEnabled: true,
+      });
+
+      await syncService.syncIfNeeded();
+
+      expect(scraper.scrapeCurrentYearActivities).toHaveBeenCalledTimes(1);
+      expect(repository.upsertMany).not.toHaveBeenCalled();
+
+      scrape.resolve([storedActivity]);
+      await syncService.forceSync();
+      expect(repository.upsertMany).toHaveBeenCalledTimes(1);
+    });
+
+    it("waits for the sync when no activity is stored", async () => {
+      const scraper = mockScraper({
+        scrapeCurrentYearActivities: vi
+          .fn()
+          .mockResolvedValue([storedActivity]),
+      });
+      const repository = mockRepository();
+      const syncService = new SigaaSyncService({
+        scraperService: scraper,
+        activityRepository: repository,
+        cacheTtlMs: 0,
+        syncEnabled: true,
+      });
+
+      await syncService.syncIfNeeded();
+
+      expect(repository.upsertMany).toHaveBeenCalledWith(
+        [storedActivity],
+        expect.any(Date),
+      );
+    });
+
+    it("does not start a second scrape for listings during a background sync", async () => {
+      const scrape = deferredScrape();
+      const scraper = mockScraper({
+        scrapeCurrentYearActivities: vi.fn().mockReturnValue(scrape.promise),
+      });
+      const repository = mockRepository({
+        getLatestLastSeenAt: vi.fn().mockResolvedValue(staleDate),
+      });
+      const syncService = new SigaaSyncService({
+        scraperService: scraper,
+        activityRepository: repository,
+        cacheTtlMs: 0,
+        syncEnabled: true,
+      });
+
+      await syncService.syncIfNeeded();
+      await syncService.syncIfNeeded();
+      await syncService.syncIfNeeded();
+
+      expect(scraper.scrapeCurrentYearActivities).toHaveBeenCalledTimes(1);
+      scrape.resolve([storedActivity]);
+    });
+
+    it("logs a failed background sync without an unhandled rejection", async () => {
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const unhandled = vi.fn();
+      process.on("unhandledRejection", unhandled);
+      const scrape = deferredScrape();
+      const scraper = mockScraper({
+        scrapeCurrentYearActivities: vi.fn().mockReturnValue(scrape.promise),
+      });
+      const repository = mockRepository({
+        getLatestLastSeenAt: vi.fn().mockResolvedValue(staleDate),
+      });
+      const syncService = new SigaaSyncService({
+        scraperService: scraper,
+        activityRepository: repository,
+        cacheTtlMs: 0,
+        syncEnabled: true,
+      });
+
+      try {
+        await syncService.syncIfNeeded();
+        scrape.reject(new Error("ECONNREFUSED"));
+        await new Promise((r) => setTimeout(r, 0));
+
+        expect(errorSpy).toHaveBeenCalledWith(
+          expect.stringContaining("[SigaaSyncService]"),
+          expect.any(Error),
+        );
+        expect(unhandled).not.toHaveBeenCalled();
+      } finally {
+        process.off("unhandledRejection", unhandled);
+      }
+    });
+  });
+
+  describe("syncIfNeeded — retry backoff after an unsuccessful attempt", () => {
+    const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
+    const storedActivity = { sigaaId: "1" } as never;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-03-01T12:00:00Z"));
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function buildService(scraper: ISigaaScraperService) {
+      return new SigaaSyncService({
+        scraperService: scraper,
+        activityRepository: mockRepository(),
+        cacheTtlMs: 0,
+        syncEnabled: true,
+      });
+    }
+
+    it("does not scrape again within 15 minutes of a scrape that threw", async () => {
+      const scraper = mockScraper({
+        scrapeCurrentYearActivities: vi
+          .fn()
+          .mockRejectedValue(new Error("ECONNREFUSED")),
+      });
+      const syncService = buildService(scraper);
+
+      await syncService.syncIfNeeded();
+      vi.advanceTimersByTime(FIFTEEN_MINUTES_MS - 1);
+      await syncService.syncIfNeeded();
+
+      expect(scraper.scrapeCurrentYearActivities).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not scrape again within 15 minutes of a scrape that came back empty", async () => {
+      const scraper = mockScraper();
+      const syncService = buildService(scraper);
+
+      await syncService.syncIfNeeded();
+      vi.advanceTimersByTime(FIFTEEN_MINUTES_MS - 1);
+      await syncService.syncIfNeeded();
+
+      expect(scraper.scrapeCurrentYearActivities).toHaveBeenCalledTimes(1);
+    });
+
+    it("scrapes again once 15 minutes have passed since the failure", async () => {
+      const scraper = mockScraper({
+        scrapeCurrentYearActivities: vi
+          .fn()
+          .mockRejectedValue(new Error("ECONNREFUSED")),
+      });
+      const syncService = buildService(scraper);
+
+      await syncService.syncIfNeeded();
+      vi.advanceTimersByTime(FIFTEEN_MINUTES_MS);
+      await syncService.syncIfNeeded();
+
+      expect(scraper.scrapeCurrentYearActivities).toHaveBeenCalledTimes(2);
+    });
+
+    it("clears the backoff after a sync that stores activities", async () => {
+      const scraper = mockScraper({
+        scrapeCurrentYearActivities: vi
+          .fn()
+          .mockResolvedValueOnce([])
+          .mockResolvedValue([storedActivity]),
+      });
+      const syncService = buildService(scraper);
+
+      await syncService.syncIfNeeded();
+      await syncService.forceSync();
+      await syncService.syncIfNeeded();
+
+      expect(scraper.scrapeCurrentYearActivities).toHaveBeenCalledTimes(3);
+    });
+
+    it("forceSync scrapes even within the backoff", async () => {
+      const scraper = mockScraper();
+      const syncService = buildService(scraper);
+
+      await syncService.syncIfNeeded();
+      await syncService.forceSync();
+
+      expect(scraper.scrapeCurrentYearActivities).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe("forceSync — concurrency", () => {
     it("does not trigger two scrapings for concurrent calls", async () => {
       let callCount = 0;
