@@ -114,12 +114,10 @@ export function resolveModerationDecisionError(
         kind: "stale",
         text: "Ação não encontrada. Ela pode ter sido excluída pelo autor.",
       };
+    // The activity was completed after the queue loaded; reloading lets the
+    // card disable "Remover ação".
     case "ACTIVITY_COMPLETED":
-      return {
-        kind: "message",
-        text: COMPLETED_CANNOT_BE_REMOVED_MESSAGE,
-        canRetry: false,
-      };
+      return { kind: "stale", text: COMPLETED_CANNOT_BE_REMOVED_MESSAGE };
   }
 
   // Both a non-manager and the activity's own author get 403; the page only

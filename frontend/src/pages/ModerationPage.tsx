@@ -172,6 +172,9 @@ export function ModerationPage() {
           onClose={() => setPendingDecision(null)}
           onDecided={() => handleDecided(pendingDecision.item.activity.id)}
           onStale={handleStale}
+          getFallbackFocus={() =>
+            document.getElementById(`moderation-tab-${tab}`)
+          }
         />
       )}
     </>

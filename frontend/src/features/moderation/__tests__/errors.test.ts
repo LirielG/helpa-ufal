@@ -93,13 +93,12 @@ describe("moderation error mapping", () => {
       ).toMatchObject({ kind: "stale" });
     });
 
-    it("blocks a retry when a completed activity cannot be removed", () => {
+    it("asks to reload the queue when a completed activity cannot be removed", () => {
       expect(
         resolveModerationDecisionError(conflict("ACTIVITY_COMPLETED")),
       ).toEqual({
-        kind: "message",
+        kind: "stale",
         text: "Ações concluídas não podem ser removidas.",
-        canRetry: false,
       });
     });
 

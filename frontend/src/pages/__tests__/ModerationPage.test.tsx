@@ -592,17 +592,24 @@ describe("ModerationPage", () => {
       await waitFor(() => expect(queue.queries).toHaveLength(2));
     });
 
-    it("keeps the modal open with a blocking message on ACTIVITY_COMPLETED", async () => {
-      const { dialog } = await decideWith(() =>
+    it("reloads the queue so the card disables removal on ACTIVITY_COMPLETED", async () => {
+      const { queue } = await decideWith(() =>
         errorBody(409, "ACTIVITY_COMPLETED"),
       );
 
-      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-        "Ações concluídas não podem ser removidas.",
-      );
       expect(
-        within(dialog).getByRole("button", { name: "Manter ação" }),
-      ).toBeDisabled();
+        await screen.findByText("Ações concluídas não podem ser removidas."),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      await waitFor(() => expect(queue.queries).toHaveLength(2));
+    });
+
+    it("moves focus to the active tab after a stale decision reloads the queue", async () => {
+      await decideWith(() => errorBody(409, "REPORTS_CHANGED"));
+
+      await waitFor(() =>
+        expect(screen.getByRole("tab", { name: "Abertas" })).toHaveFocus(),
+      );
     });
 
     it("tells the manager on 403 that another manager must decide", async () => {

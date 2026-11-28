@@ -20,6 +20,8 @@ interface ModerationDecisionModalProps {
   onDecided: (decision: ModerationDecision) => void;
   /** The server no longer matches the queue; `message` says why. */
   onStale: (message: string) => void;
+  /** Receives focus on close when the button that opened the modal is gone. */
+  getFallbackFocus?: () => HTMLElement | null;
 }
 
 function keepDescription(openCount: number): string {
@@ -34,6 +36,7 @@ export function ModerationDecisionModal({
   onClose,
   onDecided,
   onStale,
+  getFallbackFocus,
 }: ModerationDecisionModalProps) {
   const titleId = useId();
   const [justification, setJustification] = useState("");
@@ -91,7 +94,12 @@ export function ModerationDecisionModal({
   };
 
   return (
-    <Modal onClose={onClose} closeDisabled={isSubmitting} labelledBy={titleId}>
+    <Modal
+      onClose={onClose}
+      closeDisabled={isSubmitting}
+      labelledBy={titleId}
+      getFallbackFocus={getFallbackFocus}
+    >
       <ModalConfirmation
         icon={isRemoval ? Trash2 : ShieldCheck}
         tone={isRemoval ? "danger" : "neutral"}
