@@ -48,8 +48,20 @@ export class SigaaSyncService implements ISigaaSyncService {
           // Cache is still valid, no need to scrape again
           return;
         }
+
+        // Stored activities can be served while the scrape runs, which can
+        // take minutes when the SIGAA is slow. forceSync already logs its own
+        // errors; the catch only keeps a detached rejection from escaping.
+        this.forceSync().catch((error) => {
+          console.error(
+            "[SigaaSyncService] Error during background sync:",
+            error,
+          );
+        });
+        return;
       }
 
+      // With nothing stored, waiting keeps the first listing from coming back empty.
       await this.forceSync();
     } catch (error) {
       console.error("[SigaaSyncService] Error during syncIfNeeded:", error);
