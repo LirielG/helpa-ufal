@@ -150,7 +150,7 @@ export function ForgotPassword() {
               type="submit"
               size="lg"
               isLoading={isSending}
-              variant="navy"
+              variant="primary"
             >
               Enviar código
             </Button>
