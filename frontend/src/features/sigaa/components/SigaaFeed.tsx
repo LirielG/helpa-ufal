@@ -153,55 +153,61 @@ export function SigaaFeed({
         hasError={hasError}
       />
 
+      {/* Kept outside the busy region and always mounted: screen readers hold
+          back announcements inside aria-busy, and a live region inserted
+          together with its text is often not announced at all. */}
+      <p role="status" className="sr-only">
+        {isLoading ? "Buscando ações do SIGAA..." : ""}
+      </p>
+
       <div aria-busy={isLoading} className="flex flex-col gap-8">
+        {isLoading && <SigaaListSkeleton />}
 
-      {isLoading && <SigaaListSkeleton />}
-
-      {!isLoading && hasError && (
-        <FeedFallback
-          variant="error"
-          eyebrow={SIGAA_COPY.error.eyebrow}
-          title={SIGAA_COPY.error.title}
-          description={SIGAA_COPY.error.description}
-          primaryAction={{
-            label: SIGAA_COPY.retry,
-            onClick: retry,
-          }}
-          secondaryAction={{
-            label: SIGAA_COPY.exploreHelpa,
-            onClick: onExploreHelpa,
-          }}
-        />
-      )}
-
-      {!isLoading && !hasError && activities.length === 0 && (
-        <FeedFallback
-          variant="empty"
-          eyebrow={SIGAA_COPY.empty.eyebrow}
-          title={SIGAA_COPY.empty.title}
-          description={SIGAA_COPY.empty.description}
-          secondaryAction={{
-            label: SIGAA_COPY.exploreHelpa,
-            onClick: onExploreHelpa,
-          }}
-        />
-      )}
-
-      {!isLoading && !hasError && activities.length > 0 && (
-        <>
-          <ul className="flex flex-col gap-4">
-            {activities.map((activity) => (
-              <SigaaActivityRow key={activity.id} activity={activity} />
-            ))}
-          </ul>
-
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            onPageChange={setPage}
+        {!isLoading && hasError && (
+          <FeedFallback
+            variant="error"
+            eyebrow={SIGAA_COPY.error.eyebrow}
+            title={SIGAA_COPY.error.title}
+            description={SIGAA_COPY.error.description}
+            primaryAction={{
+              label: SIGAA_COPY.retry,
+              onClick: retry,
+            }}
+            secondaryAction={{
+              label: SIGAA_COPY.exploreHelpa,
+              onClick: onExploreHelpa,
+            }}
           />
-        </>
-      )}
+        )}
+
+        {!isLoading && !hasError && activities.length === 0 && (
+          <FeedFallback
+            variant="empty"
+            eyebrow={SIGAA_COPY.empty.eyebrow}
+            title={SIGAA_COPY.empty.title}
+            description={SIGAA_COPY.empty.description}
+            secondaryAction={{
+              label: SIGAA_COPY.exploreHelpa,
+              onClick: onExploreHelpa,
+            }}
+          />
+        )}
+
+        {!isLoading && !hasError && activities.length > 0 && (
+          <>
+            <ul className="flex flex-col gap-4">
+              {activities.map((activity) => (
+                <SigaaActivityRow key={activity.id} activity={activity} />
+              ))}
+            </ul>
+
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+            />
+          </>
+        )}
       </div>
     </div>
   );

@@ -31,7 +31,7 @@ function renderFeed(onExploreHelpa = vi.fn()) {
 }
 
 describe("SigaaFeed", () => {
-    it("shows a skeleton on the first load and on page change", async () => {
+  it("shows a skeleton on the first load and on page change", async () => {
     let release = () => {};
     const hold = () =>
       new Promise<void>((resolve) => {
@@ -42,10 +42,13 @@ describe("SigaaFeed", () => {
     server.use(
       http.get(`${API}/sigaa-activities`, async () => {
         await gate;
-        return listResponse([makeSigaaActivity({ title: "Recital Didático" })], {
-          total: 40,
-          totalPages: 4,
-        });
+        return listResponse(
+          [makeSigaaActivity({ title: "Recital Didático" })],
+          {
+            total: 40,
+            totalPages: 4,
+          },
+        );
       }),
     );
 
@@ -56,13 +59,20 @@ describe("SigaaFeed", () => {
       expect(
         within(skeleton).getAllByRole("listitem", { hidden: true }),
       ).toHaveLength(SIGAA_PAGE_SIZE);
-      expect(skeleton.parentElement).toHaveAttribute("aria-busy", "true");
+      expect(skeleton.closest("[aria-busy]")).toHaveAttribute(
+        "aria-busy",
+        "true",
+      );
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Buscando ações do SIGAA...",
+      );
     };
 
     expectSkeleton();
     release();
     await screen.findByRole("heading", { name: "Recital Didático" });
     expect(screen.queryByTestId("sigaa-skeleton")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
 
     gate = hold();
     await user.click(screen.getByRole("button", { name: "Página 2" }));
@@ -71,7 +81,7 @@ describe("SigaaFeed", () => {
     release();
     await screen.findByRole("heading", { name: "Recital Didático" });
   });
-  
+
   it("renders the activities returned by the API", async () => {
     server.use(
       http.get(`${API}/sigaa-activities`, () =>
