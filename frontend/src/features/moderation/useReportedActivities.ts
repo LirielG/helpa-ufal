@@ -108,9 +108,10 @@ export function useReportedActivities() {
         if (!isCurrent()) return;
 
         const resolved = resolveReportsListError(err);
-        // A silent refetch only tops up a list that is already correct, so its
-        // failure must not replace that list with the error alert.
-        if (silent) {
+        // A silent refetch only tops up a list that is already correct, so a
+        // transient failure must not replace that list with the error alert.
+        // Errors that retrying won't fix (403, 404) still take over the page.
+        if (silent && resolved?.canRetry !== false) {
           if (resolved) toast.error(resolved.message);
           return;
         }

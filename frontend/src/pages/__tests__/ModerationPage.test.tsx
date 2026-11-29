@@ -717,6 +717,24 @@ describe("ModerationPage", () => {
         screen.queryByRole("button", { name: "Tentar novamente" }),
       ).not.toBeInTheDocument();
     });
+
+    it("replaces the list with the permission message when the backfill gets 403", async () => {
+      signIn({ isManager: true });
+      serveQueue(twentyOneActivities(), {
+        beforeGet: async (requestNumber) =>
+          requestNumber === 2 ? errorBody(403, "FORBIDDEN") : undefined,
+      });
+
+      const { user } = renderModerationPage();
+      await keep(user, "Ação 1");
+
+      expect(
+        await screen.findByText(
+          "Você não tem permissão para acessar a moderação de denúncias.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("article")).not.toBeInTheDocument();
+    });
   });
 
   describe("who can decide", () => {
