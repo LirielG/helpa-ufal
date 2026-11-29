@@ -40,8 +40,18 @@ function errorBody(status: number, code: string, message = "Error.") {
  * the requested tab by page, and POST moves the activity from "open" to
  * "decided", so deciding one shifts the following activities into earlier
  * pages.
+ *
+ * `beforeGet` and `beforePost` run before each request is answered, so a test
+ * can hold a request back or make it fail by resolving to a Response. The
+ * answer is computed after them, from the queue state at that moment.
  */
-function serveQueue(initialOpen: ReportedActivity[]) {
+function serveQueue(
+  initialOpen: ReportedActivity[],
+  hooks: {
+    beforeGet?: (requestNumber: number) => Promise<Response | void>;
+    beforePost?: (activityId: string) => Promise<Response | void>;
+  } = {},
+) {
   const limit = 20;
   let open = [...initialOpen];
   let decided: ReportedActivity[] = [];
@@ -52,10 +62,13 @@ function serveQueue(initialOpen: ReportedActivity[]) {
   }> = [];
 
   server.use(
-    http.get(`${API}/reported-activities`, ({ request }) => {
+    http.get(`${API}/reported-activities`, async ({ request }) => {
       const params = new URL(request.url).searchParams;
       const status = params.get("status");
       queries.push({ status, page: params.get("page") });
+
+      const override = await hooks.beforeGet?.(queries.length);
+      if (override) return override;
 
       const source = status === "decided" ? decided : open;
       const page = Number(params.get("page") ?? "1");
@@ -74,6 +87,9 @@ function serveQueue(initialOpen: ReportedActivity[]) {
         const activityId = String(params.activityId);
         const body = (await request.json()) as CreateModerationDecisionRequest;
         decisions.push({ activityId, body });
+
+        const override = await hooks.beforePost?.(activityId);
+        if (override) return override;
 
         const item = open.find((entry) => entry.activity.id === activityId);
         if (!item) return errorBody(409, "NO_OPEN_REPORTS");
@@ -612,6 +628,94 @@ describe("ModerationPage", () => {
       ).toBeInTheDocument();
       expect(screen.getAllByRole("article")).toHaveLength(20);
       expect(queue.openIds()).toHaveLength(20);
+    });
+
+    function twentyOneActivities() {
+      return Array.from({ length: 21 }, (_, index) =>
+        makeReportedActivity({
+          activity: { id: `act-${index + 1}`, title: `Ação ${index + 1}` },
+        }),
+      );
+    }
+
+    function gate() {
+      let release!: () => void;
+      const opened = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return { opened, release };
+    }
+
+    async function keep(
+      user: ReturnType<typeof renderModerationPage>["user"],
+      title: string,
+    ) {
+      const dialog = await openDecision(user, title, "Manter ação");
+      await user.type(within(dialog).getByLabelText("Justificativa"), "Ok.");
+      await user.click(
+        within(dialog).getByRole("button", { name: "Manter ação" }),
+      );
+    }
+
+    it("keeps the list a backfill brought in when a later decision finishes after it", async () => {
+      signIn({ isManager: true });
+      const backfill = gate();
+      const secondDecision = gate();
+      serveQueue(twentyOneActivities(), {
+        beforeGet: (requestNumber) =>
+          requestNumber === 2 ? backfill.opened : Promise.resolve(),
+        beforePost: (activityId) =>
+          activityId === "act-2" ? secondDecision.opened : Promise.resolve(),
+      });
+
+      const { user } = renderModerationPage();
+      await keep(user, "Ação 1");
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("link", { name: "Ação 1" }),
+        ).not.toBeInTheDocument(),
+      );
+
+      await keep(user, "Ação 2");
+      backfill.release();
+      expect(
+        await screen.findByRole("link", { name: "Ação 21" }),
+      ).toBeInTheDocument();
+
+      secondDecision.release();
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      );
+
+      expect(
+        screen.queryByRole("link", { name: "Ação 2" }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Ação 21" })).toBeInTheDocument();
+      expect(screen.getAllByRole("article")).toHaveLength(19);
+    });
+
+    it("keeps the list and shows a toast when the backfill fails", async () => {
+      signIn({ isManager: true });
+      serveQueue(twentyOneActivities(), {
+        beforeGet: async (requestNumber) =>
+          requestNumber === 2 ? HttpResponse.error() : undefined,
+      });
+
+      const { user } = renderModerationPage();
+      await keep(user, "Ação 1");
+
+      expect(
+        await screen.findByText(
+          "Não foi possível conectar ao servidor. Tente novamente.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("link", { name: "Ação 1" }),
+      ).not.toBeInTheDocument();
+      expect(screen.getAllByRole("article")).toHaveLength(19);
+      expect(
+        screen.queryByRole("button", { name: "Tentar novamente" }),
+      ).not.toBeInTheDocument();
     });
   });
 
