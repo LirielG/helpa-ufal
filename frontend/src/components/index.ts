@@ -12,6 +12,8 @@ export { Navbar } from "./Navbar";
 export { HomeLogoLink } from "./HomeLogoLink";
 export { HeaderLogo } from "./HeaderLogo";
 export { PageBackground } from "./PageBackground";
+export { Skeleton } from "./Skeleton";
+export { LoadingStatus } from "./LoadingStatus";
 export { Footer } from "./Footer";
 export { Layout } from "./Layout";
 export { DatePicker } from "./DatePicker";

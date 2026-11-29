@@ -11,6 +11,8 @@ import {
   TimeInput,
 } from "../components";
 import { PageBackground } from "@/components/PageBackground";
+import { LoadingStatus } from "@/components/LoadingStatus";
+import { Skeleton } from "@/components/Skeleton";
 import {
   AddressBlock,
   ConfirmFormatModal,
@@ -420,11 +422,7 @@ function EditActionForm({ id }: { id: string | undefined }) {
   };
 
   if (isLoadingAction) {
-    return (
-      <div className="flex-1 flex items-center justify-center py-20">
-        <p className="text-gray-500">Carregando...</p>
-      </div>
-    );
+    return <EditActionSkeleton />;
   }
 
   if (loadError === "connection") {
@@ -761,5 +759,36 @@ function EditActionForm({ id }: { id: string | undefined }) {
         />
       )}
     </>
+  );
+}
+
+/** The edit form's card: title, cover, the two-column fields and the buttons. */
+function EditActionSkeleton() {
+  return (
+    <PageBackground className="w-full flex-1">
+      <LoadingStatus message="Carregando..." />
+      <div aria-busy="true" className="page-container py-10">
+        <div
+          aria-hidden="true"
+          className="bg-white rounded-2xl shadow-sm px-6 pt-6 pb-6 md:px-10 md:pt-10 md:pb-6 space-y-6"
+        >
+          <Skeleton radius="lg" className="h-12 w-full" />
+          <Skeleton radius="xl" className="h-48 w-full" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {Array.from({ length: 6 }, (_, index) => (
+              <div key={index} className="flex flex-col gap-2">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton radius="lg" className="h-11 w-full" />
+              </div>
+            ))}
+          </div>
+          <Skeleton radius="lg" className="h-32 w-full" />
+          <div className="flex justify-end gap-3">
+            <Skeleton radius="lg" className="h-11 w-28" />
+            <Skeleton radius="lg" className="h-11 w-28" />
+          </div>
+        </div>
+      </div>
+    </PageBackground>
   );
 }

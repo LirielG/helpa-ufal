@@ -13,6 +13,7 @@ import {
   userEvent,
   waitFor,
   within,
+  queryLoadingStatus,
 } from "@/test";
 import { useAuthStore } from "@/stores/authStore";
 import { AppRoutes } from "../AppRoutes";
@@ -59,9 +60,9 @@ describe("AppRoutes", () => {
       render(<AppRoutes />, { route: "/profile" });
 
       expect(await screen.findByLabelText("Usuário")).toBeInTheDocument();
-      // Profile paints "Carregando..." on mount, so its absence proves the
+      // Profile announces "Carregando..." on mount, so its absence proves the
       // screen never mounted, rather than merely not having finished loading.
-      expect(screen.queryByText("Carregando...")).toBeNull();
+      expect(queryLoadingStatus("Carregando...")).toBeNull();
     });
 
     it("sends a guest from /my-activities to the login screen", async () => {
@@ -74,7 +75,7 @@ describe("AppRoutes", () => {
       render(<AppRoutes />, { route: "/activity/1/edit" });
 
       expect(await screen.findByLabelText("Usuário")).toBeInTheDocument();
-      expect(screen.queryByText("Carregando...")).toBeNull();
+      expect(queryLoadingStatus("Carregando...")).toBeNull();
     });
 
     it("sends a guest from /moderation to the login screen without rendering moderation", async () => {

@@ -11,6 +11,8 @@ import {
   screen,
   server,
   waitFor,
+  expectLoadingSkeleton,
+  queryLoadingStatus,
 } from "@/test";
 
 import { EnrollmentsPage } from "@/pages/EnrollmentsPage";
@@ -475,12 +477,10 @@ describe("EnrollmentsPage", () => {
 
       renderPage();
 
-      expect(screen.getByText(/Carregando inscritos/)).toBeInTheDocument();
+      expectLoadingSkeleton("Carregando inscritos…");
 
       await waitFor(() => {
-        expect(
-          screen.queryByText(/Carregando inscritos/),
-        ).not.toBeInTheDocument();
+        expect(queryLoadingStatus("Carregando inscritos…")).toBeNull();
       });
     });
   });

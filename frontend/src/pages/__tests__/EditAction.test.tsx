@@ -14,6 +14,7 @@ import {
   server,
   waitFor,
   within,
+  expectLoadingSkeleton,
 } from "@/test";
 import type { Activity, ActivityDetails } from "@/services/contracts/activity";
 import type { ActionAddressPayload } from "@/features/action-edit/types";
@@ -235,7 +236,7 @@ describe("EditAction", () => {
     await user.click(
       await screen.findByRole("button", { name: "Tentar novamente" }),
     );
-    expect(screen.getByText("Carregando...")).toBeInTheDocument();
+    expectLoadingSkeleton("Carregando...");
     expect(
       screen.queryByRole("button", { name: "Tentar novamente" }),
     ).not.toBeInTheDocument();
@@ -782,7 +783,7 @@ describe("EditAction", () => {
       await user.type(title, "Alfa editado");
       await user.click(screen.getByRole("link", { name: "Editar outra ação" }));
 
-      expect(await screen.findByText("Carregando...")).toBeInTheDocument();
+      await waitFor(() => expectLoadingSkeleton("Carregando..."));
       expect(
         screen.queryByRole("button", { name: "Salvar" }),
       ).not.toBeInTheDocument();
