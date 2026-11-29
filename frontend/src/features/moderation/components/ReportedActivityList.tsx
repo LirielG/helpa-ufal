@@ -36,9 +36,15 @@ const REPORTS_STEP = 5;
 function ReportEntry({
   report,
   entryRef,
+  categoryOnly,
 }: {
   report: ModerationReport;
   entryRef?: (node: HTMLLIElement | null) => void;
+  /**
+   * For the activity's author, whom the API sends only the category; "Sem
+   * descrição" and "Conta removida" would misstate why the rest is missing.
+   */
+  categoryOnly: boolean;
 }) {
   const hasDescription =
     report.description !== null && report.description.trim().length > 0;
@@ -53,20 +59,26 @@ function ReportEntry({
         <span className="font-semibold text-red-700">
           {CATEGORY_LABELS[report.category] ?? report.category}
         </span>
-        <span className="text-xs text-gray-500">
-          {formatDate(report.createdAt)}
-        </span>
-      </div>
-      <p className="text-gray-700 break-words leading-relaxed">
-        {hasDescription ? (
-          report.description
-        ) : (
-          <span className="italic text-gray-500">Sem descrição</span>
+        {!categoryOnly && report.createdAt && (
+          <span className="text-xs text-gray-500">
+            {formatDate(report.createdAt)}
+          </span>
         )}
-      </p>
-      <p className="text-xs text-gray-600">
-        Denunciado por: {report.reporter?.fullName ?? "Conta removida"}
-      </p>
+      </div>
+      {!categoryOnly && (
+        <>
+          <p className="text-gray-700 break-words leading-relaxed">
+            {hasDescription ? (
+              report.description
+            ) : (
+              <span className="italic text-gray-500">Sem descrição</span>
+            )}
+          </p>
+          <p className="text-xs text-gray-600">
+            Denunciado por: {report.reporter?.fullName ?? "Conta removida"}
+          </p>
+        </>
+      )}
     </li>
   );
 }
@@ -75,11 +87,13 @@ function ExpandableReportList({
   reports,
   label,
   plural,
+  categoryOnly,
 }: {
   reports: ModerationReport[];
   label: string;
   /** Noun for the "N de M ..." counter, e.g. "denúncias abertas". */
   plural: string;
+  categoryOnly: boolean;
 }) {
   const [visibleCount, setVisibleCount] = useState(REPORTS_STEP);
   // Index of the first report revealed by the last click, focused as soon as
@@ -103,6 +117,7 @@ function ExpandableReportList({
           <ReportEntry
             key={report.id}
             report={report}
+            categoryOnly={categoryOnly}
             entryRef={(node) => {
               if (node && pendingFocus.current === index) {
                 pendingFocus.current = null;
@@ -142,7 +157,13 @@ function ExpandableReportList({
   );
 }
 
-function DecisionEntry({ decision }: { decision: ModerationDecision }) {
+function DecisionEntry({
+  decision,
+  categoryOnly,
+}: {
+  decision: ModerationDecision;
+  categoryOnly: boolean;
+}) {
   return (
     <li className="rounded-lg border border-gray-200 px-4 py-3 text-sm space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -165,6 +186,7 @@ function DecisionEntry({ decision }: { decision: ModerationDecision }) {
         reports={decision.reports}
         label="Denúncias encerradas por esta decisão"
         plural="denúncias encerradas"
+        categoryOnly={categoryOnly}
       />
     </li>
   );
@@ -304,6 +326,7 @@ export function ReportedActivityList({
                     reports={openReports}
                     label="Denúncias abertas"
                     plural="denúncias abertas"
+                    categoryOnly={isAuthor}
                   />
                 </section>
               )}
@@ -315,7 +338,11 @@ export function ReportedActivityList({
                   </summary>
                   <ul className="mt-3 space-y-3">
                     {decisions.map((decision) => (
-                      <DecisionEntry key={decision.id} decision={decision} />
+                      <DecisionEntry
+                        key={decision.id}
+                        decision={decision}
+                        categoryOnly={isAuthor}
+                      />
                     ))}
                   </ul>
                 </details>
