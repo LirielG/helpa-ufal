@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/Button";
 import { useLocation, useNavigate } from "react-router";
 import { Menu, X } from "lucide-react";
-import helpaBlueLogo from "../../../assets/helpa-logo-blue-text.svg";
+import { HeaderLogo } from "@/components/HeaderLogo";
 
 const NAV_TABS = [
   { path: "/", label: "Sobre o Projeto" },
@@ -59,11 +59,7 @@ export function HomeHeader() {
           className="shrink-0 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A] focus-visible:ring-offset-2"
           aria-label="Ir para o início"
         >
-          <img
-            src={helpaBlueLogo}
-            alt="Helpa"
-            className="h-8 sm:h-9 md:h-10 w-auto"
-          />
+          <HeaderLogo />
         </button>
 
         <nav

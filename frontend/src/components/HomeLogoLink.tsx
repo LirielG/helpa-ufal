@@ -1,10 +1,12 @@
 import { Link } from "react-router";
 import { HEADER_LABELS } from "@/features/dashboard/constants";
 import { useAuth } from "@/hooks";
+import { HeaderLogo } from "./HeaderLogo";
 
 interface HomeLogoLinkProps {
-  src: string;
-  imageClassName: string;
+  /** Another image, such as the symbol on the auth cards; the header logo by default. */
+  src?: string;
+  imageClassName?: string;
 }
 
 export function HomeLogoLink({ src, imageClassName }: HomeLogoLinkProps) {
@@ -16,7 +18,11 @@ export function HomeLogoLink({ src, imageClassName }: HomeLogoLinkProps) {
       aria-label={HEADER_LABELS.homeAriaLabel}
       className="inline-flex shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A]"
     >
-      <img src={src} alt="helpa" className={imageClassName} />
+      {src ? (
+        <img src={src} alt="helpa" className={imageClassName} />
+      ) : (
+        <HeaderLogo />
+      )}
     </Link>
   );
 }

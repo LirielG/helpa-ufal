@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/Button";
 import { Menu, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
-import helpaBlueLogo from "../../../assets/helpa-logo-blue-text.svg";
+import { HeaderLogo } from "@/components/HeaderLogo";
 import { useAuth } from "../../../hooks/useAuth";
 import { useAuthStore } from "../../../stores/authStore";
 import type { ReturnToState } from "../../../routes/GuestRoute";
@@ -66,11 +66,7 @@ export function DashboardHeader({
                 <span className="block size-6" />
               </span>
             )}
-            <img
-              src={helpaBlueLogo}
-              alt="helpa"
-              className="h-8 md:h-10 w-auto"
-            />
+            <HeaderLogo />
           </div>
           <div
             role="status"
@@ -124,11 +120,7 @@ export function DashboardHeader({
               className="shrink-0 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A]"
               aria-label={HEADER_LABELS.homeAriaLabel}
             >
-              <img
-                src={helpaBlueLogo}
-                alt="helpa"
-                className="h-8 md:h-10 w-auto"
-              />
+              <HeaderLogo />
             </button>
           </div>
         </div>
@@ -145,11 +137,7 @@ export function DashboardHeader({
           className="shrink-0 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A]"
           aria-label={HEADER_LABELS.homeAriaLabel}
         >
-          <img
-            src={helpaBlueLogo}
-            alt="helpa"
-            className="h-8 sm:h-9 md:h-10 w-auto"
-          />
+          <HeaderLogo />
         </button>
 
         <nav

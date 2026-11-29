@@ -1,7 +1,6 @@
 import { useParams, Link } from "react-router";
 import { Footer } from "@/components/Footer";
 import { HomeLogoLink } from "@/components/HomeLogoLink";
-import helpaBlueLogo from "@/assets/helpa-logo-blue-text.svg";
 import { ValidationPanel } from "@/features/certificate-validation/components/ValidationPanel";
 import { PageTitle } from "@/components/PageTitle";
 
@@ -26,10 +25,7 @@ export function CertificateValidation() {
       <PageTitle title="Validar certificado" />
       <header className="bg-white shadow-sm">
         <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
-          <HomeLogoLink
-            src={helpaBlueLogo}
-            imageClassName="h-10 md:h-12 w-auto"
-          />
+          <HomeLogoLink />
           <Link
             to="/dashboard"
             className="inline-flex items-center justify-center px-5 py-2.5 text-sm font-semibold text-white bg-[#00579A] hover:bg-[#00447a] rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A] focus-visible:ring-offset-2"
