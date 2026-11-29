@@ -1,8 +1,6 @@
 import { useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { X } from "lucide-react";
 import { Alert, Button, Textarea } from "../../components";
 import {
   ACTIVITY_REMOVED_MESSAGE,
@@ -10,7 +8,7 @@ import {
   isActivityRemoved,
 } from "../../services/apiError";
 import { toast } from "react-toastify";
-import { useDialog } from "../../hooks/useDialog";
+import { Modal, ModalBody, ModalHeader } from "../../components/Modal";
 import { REPORT_REASONS } from "./constants/reportReasons";
 import {
   REPORT_DESCRIPTION_MAX_LENGTH,
@@ -38,11 +36,13 @@ type SubmitError = {
 const UNEXPECTED_ERROR_MESSAGE =
   "Não foi possível registrar a denúncia. Tente novamente.";
 
+const REPORTED_MESSAGE = "Denúncia registrada. A equipe vai analisar a ação.";
+
 const ALREADY_REPORTED_MESSAGE = "Você já denunciou esta ação.";
 
 /**
- * Mounting the dialog only while open means closing it discards the form, the
- * success step and any error, so reopening always starts clean.
+ * Mounting the dialog only while open means closing it discards the form and
+ * any error, so reopening always starts clean.
  */
 export function ReportActionModal({ open, ...props }: ReportActionModalProps) {
   return open ? <ReportActionDialog {...props} /> : null;
@@ -59,7 +59,6 @@ function ReportActionDialog({
   // State updates land after the next render, so a fast double click would
   // still see isSubmitting as false; the ref closes that window.
   const submittingRef = useRef(false);
-  const rootRef = useDialog({ onClose });
 
   const {
     register,
@@ -86,7 +85,7 @@ function ReportActionDialog({
         category,
         ...(description ? { description } : {}),
       });
-      toast.success("Denúncia registrada. A equipe vai analisar a ação.");
+      toast.success(REPORTED_MESSAGE);
       onReported?.();
       onClose();
     } catch (error) {
@@ -102,6 +101,7 @@ function ReportActionDialog({
         return;
       }
 
+      // A repeated report leaves the action in the same state as a new one.
       if (error.status === 409) {
         toast.error(ALREADY_REPORTED_MESSAGE);
         onReported?.();
@@ -121,107 +121,90 @@ function ReportActionDialog({
 
   const isBlocked = submitError !== null && !submitError.canRetry;
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <button
-        type="button"
-        aria-label="Fechar modal"
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-        onClick={onClose}
+  return (
+    <Modal
+      onClose={onClose}
+      closeDisabled={isSubmitting}
+      size="wide"
+      labelledBy="report-modal-title"
+    >
+      <ModalHeader
+        titleId="report-modal-title"
+        title="Denúncia de Ação"
+        onClose={onClose}
+        closeDisabled={isSubmitting}
       />
 
-      <div
-        ref={rootRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="report-modal-title"
-        className="relative w-full max-w-2xl overflow-hidden rounded-3xl bg-white shadow-2xl"
+      <form
+        onSubmit={(event) => handleSubmit(submitForm)(event)}
+        className="min-h-0 flex-1 flex flex-col"
       >
-        <div className="bg-[#ff5b5b] px-6 py-5 text-center text-white">
-          <div className="relative">
-            <h2 id="report-modal-title" className="text-2xl font-semibold">
-              Denúncia de Ação
-            </h2>
+        <ModalBody className="space-y-6 px-5 py-6 md:px-8">
+          {submitError ? (
+            <Alert type="error" message={submitError.message} />
+          ) : null}
 
-            <button
-              type="button"
-              onClick={onClose}
-              className="absolute right-0 top-0 rounded-full p-1.5 text-white/90 transition hover:bg-white/15 hover:text-white"
-              aria-label="Fechar"
-            >
-              <X className="size-5" />
-            </button>
-          </div>
-        </div>
+          <fieldset className="space-y-3">
+            <legend className="text-sm font-medium text-gray-900">
+              Qual o motivo da denúncia?
+            </legend>
 
-        <form onSubmit={(event) => handleSubmit(submitForm)(event)}>
-          <div className="space-y-6 px-6 py-6">
-            {submitError ? (
-              <Alert type="error" message={submitError.message} />
+            <div className="space-y-2">
+              {REPORT_REASONS.map((reason) => (
+                <label
+                  key={reason.value}
+                  className="flex cursor-pointer items-center gap-3 rounded-lg px-1 py-1 text-sm text-gray-700 transition hover:bg-gray-50"
+                >
+                  <input
+                    type="radio"
+                    value={reason.value}
+                    className="size-4 cursor-pointer accent-[#072C59]"
+                    {...register("category")}
+                  />
+                  {reason.label}
+                </label>
+              ))}
+            </div>
+
+            {errors.category?.message ? (
+              <p className="text-sm text-red-500">{errors.category.message}</p>
             ) : null}
+          </fieldset>
 
-            <fieldset className="space-y-3">
-              <legend className="text-sm font-medium text-gray-900">
-                Qual o motivo da denúncia?
-              </legend>
+          <Textarea
+            label="Descreva o motivo (opcional)"
+            placeholder="Digite aqui o motivo do qual está denunciando a ação"
+            rows={5}
+            maxLength={REPORT_DESCRIPTION_MAX_LENGTH}
+            error={errors.description?.message}
+            {...register("description")}
+          />
+        </ModalBody>
 
-              <div className="space-y-2">
-                {REPORT_REASONS.map((reason) => (
-                  <label
-                    key={reason.value}
-                    className="flex cursor-pointer items-center gap-3 rounded-lg px-1 py-1 text-sm text-gray-700 transition hover:bg-gray-50"
-                  >
-                    <input
-                      type="radio"
-                      value={reason.value}
-                      className="size-4 cursor-pointer accent-[#072C59]"
-                      {...register("category")}
-                    />
-                    {reason.label}
-                  </label>
-                ))}
-              </div>
+        <div className="shrink-0 flex gap-3 px-5 py-4 border-t border-gray-100 md:px-8">
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            className="flex-1 rounded-full px-8 py-3"
+            onClick={onClose}
+            disabled={isSubmitting}
+          >
+            Cancelar
+          </Button>
 
-              {errors.category?.message ? (
-                <p className="text-sm text-red-500">{errors.category.message}</p>
-              ) : null}
-            </fieldset>
-
-            <Textarea
-              label="Descreva o motivo (opcional)"
-              placeholder="Digite aqui o motivo do qual está denunciando a ação"
-              rows={5}
-              maxLength={REPORT_DESCRIPTION_MAX_LENGTH}
-              error={errors.description?.message}
-              {...register("description")}
-            />
-          </div>
-
-          <div className="flex gap-4 px-6 pb-6">
-            <Button
-              type="button"
-              variant="secondary"
-              size="lg"
-              className="flex-1 rounded-full px-8 py-3"
-              onClick={onClose}
-            >
-              Cancelar
-            </Button>
-
-            <Button
-              type="submit"
-              variant="navy"
-              size="lg"
-              className="flex-1 rounded-full px-8 py-3"
-              isLoading={isSubmitting}
-              disabled={!isValid || isSubmitting || isBlocked}
-            >
-              {submitError?.canRetry ? "Tentar novamente" : "Denunciar"}
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>,
-    document.body,
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            className="flex-1 rounded-full px-8 py-3"
+            isLoading={isSubmitting}
+            disabled={!isValid || isSubmitting || isBlocked}
+          >
+            {submitError?.canRetry ? "Tentar novamente" : "Denunciar"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

@@ -12,6 +12,8 @@ import {
   signIn,
   waitFor,
   within,
+  expectLoadingSkeleton,
+  queryLoadingStatus,
 } from "@/test";
 import type { UserProfile } from "@/types/profile";
 import { useAuthStore } from "@/stores/authStore";
@@ -527,6 +529,18 @@ describe("Profile — personal data", () => {
 });
 
 describe("Profile — layout", () => {
+  it("draws a skeleton while the profile loads, then the form in its place", async () => {
+    signIn();
+    serveProfile();
+    renderProfile();
+
+    expectLoadingSkeleton("Carregando...");
+
+    expect(await findNameField()).toBeInTheDocument();
+    expect(queryLoadingStatus("Carregando...")).toBeNull();
+    expect(screen.queryByTestId("skeleton")).toBeNull();
+  });
+
   it("shows the page title and the form, without a global summary", async () => {
     signIn();
     serveProfile({ totalWorkloadHours: 40 });

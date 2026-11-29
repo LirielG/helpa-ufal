@@ -76,6 +76,60 @@ describe("GET /reported-activities", () => {
     expect(JSON.stringify(response.body)).not.toContain(manager.user.email);
   });
 
+  it("hides who reported a manager's own activity, what they wrote and when, keeping the category", async () => {
+    const manager = await createManager();
+    const activity = await createActivity(manager.user.id);
+    const otherManager = await createManager();
+    // One report per user and activity (unique key), so the decided and the
+    // open report need two different reporters.
+    const pastReporter = await createStudent({ fullName: "João Pedro Lima" });
+    const reporter = await createStudent({ fullName: "Maria Clara Santos" });
+    const decision = await createModerationDecision(
+      activity.id,
+      otherManager.user.id,
+    );
+    await createReport(activity.id, pastReporter.user.id, {
+      category: "SPAM",
+      description: "Já denunciei antes.",
+      decisionId: decision.id,
+    });
+    const openReport = await createReport(activity.id, reporter.user.id, {
+      category: "MISINFORMATION",
+      description: "O endereço informado está errado.",
+    });
+
+    const response = await request(app)
+      .get("/reported-activities")
+      .set(...authCookie(manager.token));
+
+    expect(response.status).toBe(200);
+    const [item] = response.body.items;
+    expect(item.openReports).toEqual([
+      {
+        id: openReport.id,
+        category: "MISINFORMATION",
+        description: null,
+        createdAt: null,
+        reporter: null,
+      },
+    ]);
+    expect(item.decisions[0].reports).toEqual([
+      expect.objectContaining({
+        category: "SPAM",
+        description: null,
+        createdAt: null,
+        reporter: null,
+      }),
+    ]);
+    const body = JSON.stringify(response.body);
+    expect(body).not.toContain(reporter.user.id);
+    expect(body).not.toContain(pastReporter.user.id);
+    expect(body).not.toContain("Maria Clara Santos");
+    expect(body).not.toContain("João Pedro Lima");
+    expect(body).not.toContain("O endereço informado está errado.");
+    expect(body).not.toContain("Já denunciei antes.");
+  });
+
   it("returns 200 with an empty page when nothing was reported", async () => {
     const manager = await createManager();
 

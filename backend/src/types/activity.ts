@@ -67,10 +67,7 @@ export type ActivityFullResponse = ActivityResponse & {
 };
 
 export type UserActivityFilter =
-  | "enrolled"
-  | "completed"
-  | "managed"
-  | "certified";
+  "enrolled" | "completed" | "managed" | "certified";
 
 /** validationCode is in its stored form; the hyphenated display is the client's job. */
 export type UserActivityCertificate = {

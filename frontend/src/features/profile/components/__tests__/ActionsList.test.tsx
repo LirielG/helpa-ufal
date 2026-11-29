@@ -1,3 +1,4 @@
+import { expectLoadingSkeleton, queryLoadingStatus } from "@/test";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { useSearchParams } from "react-router";
 import { act, render, screen, waitFor, within } from "@/test/render";
@@ -180,7 +181,7 @@ describe("ActionsList sub-tabs", () => {
 
     // Without the reset, the enrolled items would render as managed cards,
     // offering edit and delete on actions the user does not manage.
-    expect(screen.getByText("Carregando atividades...")).toBeInTheDocument();
+    expectLoadingSkeleton("Carregando atividades...");
     expect(screen.queryByText("Ação enrolled")).not.toBeInTheDocument();
 
     release();
@@ -580,7 +581,7 @@ describe("ActionsList pagination", () => {
 
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       expect(screen.queryByText("Ação 21")).not.toBeInTheDocument();
-      expect(Boolean(screen.queryByText("Carregando atividades..."))).toBe(
+      expect(Boolean(queryLoadingStatus("Carregando atividades..."))).toBe(
         state === "loading",
       );
 
@@ -710,7 +711,7 @@ describe("ActionsList pagination", () => {
 
     await user.click(screen.getByRole("button", { name: "Página 2" }));
 
-    expect(screen.getByText("Carregando atividades...")).toBeInTheDocument();
+    expectLoadingSkeleton("Carregando atividades...");
     expect(screen.queryByText("Ação 1")).not.toBeInTheDocument();
 
     release();

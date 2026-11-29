@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Route, Routes } from "react-router";
 import { render, screen } from "@/test/render";
+import { expectLoadingSkeleton } from "@/test/loading";
 import { API, http, HttpResponse, server } from "@/test/http";
 import { makeActionDetail } from "@/test/factories";
 import { useSessionExpiry } from "@/hooks/useSessionExpiry";
@@ -78,7 +79,7 @@ describe("ActionDetail loading failures", () => {
     await user.click(
       await screen.findByRole("button", { name: "Tentar novamente" }),
     );
-    expect(screen.getByText("Carregando...")).toBeInTheDocument();
+    expectLoadingSkeleton("Carregando...");
     expect(screen.queryByText(CONNECTION_MESSAGE)).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Tentar novamente" }),

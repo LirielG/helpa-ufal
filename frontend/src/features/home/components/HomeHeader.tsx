@@ -1,13 +1,9 @@
 import { useState, useEffect } from "react";
+import { Button } from "@/components/Button";
 import { useLocation, useNavigate } from "react-router";
 import { Menu, X } from "lucide-react";
-import helpaBlueLogo from "../../../assets/helpa-logo-blue-text.svg";
-
-const NAV_TABS = [
-  { path: "/", label: "Sobre o Projeto" },
-  { path: "/how-it-works", label: "Como Funciona" },
-  { path: "/dashboard", label: "Ações" },
-] as const;
+import { HeaderLogo } from "@/components/HeaderLogo";
+import { HeaderNavMenu, HeaderNavTabs } from "@/components/HeaderNav";
 
 export function HomeHeader() {
   const navigate = useNavigate();
@@ -58,54 +54,32 @@ export function HomeHeader() {
           className="shrink-0 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A] focus-visible:ring-offset-2"
           aria-label="Ir para o início"
         >
-          <img
-            src={helpaBlueLogo}
-            alt="Helpa"
-            className="h-8 sm:h-9 md:h-10 w-auto"
-          />
+          <HeaderLogo />
         </button>
 
-        <nav
-          aria-label="Navegação da página inicial"
-          className="hidden md:flex items-center gap-6 lg:gap-8 xl:gap-10"
-        >
-          {NAV_TABS.map((tab) => {
-            const isActive = pathname === tab.path;
-
-            return (
-              <button
-                key={tab.path}
-                type="button"
-                onClick={() => handleTabClick(tab.path)}
-                aria-current={isActive ? "page" : undefined}
-                className={`py-1 text-sm lg:text-[15px] xl:text-[16px] leading-[17px] tracking-[0.5px] font-medium rounded transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A] focus-visible:ring-offset-4 ${
-                  isActive
-                    ? "text-[#00579A] font-semibold"
-                    : "text-[#44474E] hover:text-[#00579A]"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </nav>
+        <HeaderNavTabs
+          label="Navegação da página inicial"
+          onSelect={handleTabClick}
+        />
 
         <div className="hidden md:flex items-center gap-2 lg:gap-3">
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => navigate("/login")}
-            className="px-4 lg:px-5 py-2 text-sm lg:text-[15px] xl:text-[16px] font-semibold tracking-[0.5px] text-[#000A1E] rounded-lg hover:bg-gray-100 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A]"
           >
             Entrar
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="primary"
+            size="sm"
             onClick={() => navigate("/register")}
-            className="px-5 lg:px-6 py-2.5 text-sm lg:text-[15px] xl:text-[16px] font-semibold tracking-[0.5px] text-white bg-primary rounded-lg shadow-sm hover:bg-primary-hover hover:shadow-md transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A] focus-visible:ring-offset-2"
           >
             Cadastrar-se
-          </button>
+          </Button>
         </div>
 
         <button
@@ -133,55 +107,39 @@ export function HomeHeader() {
           id="mobile-navigation-menu"
           className="md:hidden bg-white border-t border-gray-100 px-4 pt-3 pb-6 shadow-lg flex flex-col gap-4 animate-in fade-in slide-in-from-top-2 duration-200"
         >
-          <nav
-            aria-label="Navegação mobile da página inicial"
-            className="flex flex-col gap-1"
-          >
-            {NAV_TABS.map((tab) => {
-              const isActive = pathname === tab.path;
-
-              return (
-                <button
-                  key={tab.path}
-                  type="button"
-                  onClick={() => handleTabClick(tab.path)}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`w-full text-left px-4 py-3 rounded-lg text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A] ${
-                    isActive
-                      ? "bg-[#D6E3FF]/40 text-[#00579A] font-semibold"
-                      : "text-[#44474E] hover:bg-gray-50 hover:text-[#00579A]"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </nav>
+          <HeaderNavMenu
+            label="Navegação mobile da página inicial"
+            onSelect={handleTabClick}
+          />
 
           <div className="h-px bg-gray-100" />
 
           <div className="flex flex-col sm:flex-row gap-3 px-1">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 setIsMobileMenuOpen(false);
                 navigate("/login");
               }}
-              className="w-full py-2.5 text-sm font-semibold text-[#000A1E] border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A]"
+              className="w-full"
             >
               Entrar
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant="primary"
+              size="sm"
               onClick={() => {
                 setIsMobileMenuOpen(false);
                 navigate("/register");
               }}
-              className="w-full py-2.5 text-sm font-semibold text-white bg-primary rounded-lg shadow-sm hover:bg-primary-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A] focus-visible:ring-offset-2"
+              className="w-full"
             >
               Cadastrar-se
-            </button>
+            </Button>
           </div>
         </div>
       )}

@@ -22,11 +22,15 @@ class ModerationController implements IModerationController {
   }
 
   public async listReportedActivities(
-    _req: Request,
+    req: Request,
     res: Response,
   ): Promise<void> {
+    const user = req.user as AuthenticatedUser;
     const query = res.locals.validatedQuery as ListReportedActivitiesQuery;
-    const result = await this._moderationService.listReportedActivities(query);
+    const result = await this._moderationService.listReportedActivities(
+      query,
+      user.id,
+    );
 
     res.status(200).json(result);
   }

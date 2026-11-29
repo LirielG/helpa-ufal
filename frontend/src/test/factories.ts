@@ -8,10 +8,12 @@ import type { UserActivityItem } from "@/services/contracts/user";
 import type { CertificateValidation } from "@/services/contracts/certificate";
 import type { Paginated } from "@/services/contracts/common";
 import type {
-  Report,
-  ReportActivity,
-  ReportReporter,
-} from "@/services/contracts/report";
+  ModerationDecision,
+  ModerationReport,
+  ModerationUser,
+  ReportedActivity,
+  ReportedActivitySummary,
+} from "@/services/contracts/moderation";
 import type { UserActivity } from "@/features/profile/types";
 import type { SigaaActivity } from "@/features/sigaa/types";
 
@@ -269,28 +271,20 @@ export function makeCertificateValidation(
   };
 }
 
-/** Item of GET /reports and response of PUT /reports/:reportId/resolution. */
-export function makeReport(
-  overrides: Partial<Omit<Report, "activity" | "reporter">> & {
-    activity?: Partial<ReportActivity>;
-    reporter?: Partial<ReportReporter> | null;
+/** A report as listed by GET /reported-activities. */
+export function makeModerationReport(
+  overrides: Partial<Omit<ModerationReport, "reporter">> & {
+    reporter?: Partial<ModerationUser> | null;
   } = {},
-): Report {
-  const { activity, reporter, ...rest } = overrides;
+): ModerationReport {
+  const { reporter, ...rest } = overrides;
 
   return {
     id: unique("report"),
     category: "MISINFORMATION",
     description: "O endereço informado na descrição não confere.",
     createdAt: "2026-06-05T19:44:20.000Z",
-    resolvedAt: null,
     ...rest,
-    activity: {
-      id: unique("activity"),
-      title: "Oficina de Introdução à Programação",
-      authorId: unique("author"),
-      ...activity,
-    },
     reporter:
       reporter === null
         ? null
@@ -299,6 +293,44 @@ export function makeReport(
             fullName: "Maria Clara Santos",
             ...reporter,
           },
+  };
+}
+
+/** An item of `decisions[]` and the response of POST .../moderation-decisions. */
+export function makeModerationDecision(
+  overrides: Partial<ModerationDecision> = {},
+): ModerationDecision {
+  return {
+    id: unique("decision"),
+    verdict: "REJECTED",
+    justification: "Informações conferidas com a coordenação.",
+    createdAt: "2026-06-10T14:00:00.000Z",
+    decidedBy: { id: unique("manager"), fullName: "Gestor UFAL" },
+    reports: [makeModerationReport()],
+    ...overrides,
+  };
+}
+
+/** Item of GET /reported-activities. */
+export function makeReportedActivity(
+  overrides: Partial<Omit<ReportedActivity, "activity">> & {
+    activity?: Partial<ReportedActivitySummary>;
+  } = {},
+): ReportedActivity {
+  const { activity, ...rest } = overrides;
+
+  return {
+    openReports: [makeModerationReport()],
+    decisions: [],
+    ...rest,
+    activity: {
+      id: unique("activity"),
+      title: "Oficina de Introdução à Programação",
+      status: "OPEN",
+      authorId: unique("author"),
+      removedByModerationAt: null,
+      ...activity,
+    },
   };
 }
 

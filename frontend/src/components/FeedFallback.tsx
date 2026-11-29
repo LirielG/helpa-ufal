@@ -1,4 +1,5 @@
 import { CloudOff, SearchX } from "lucide-react";
+import { Button } from "./Button";
 
 export interface FeedFallbackAction {
   label: string;
@@ -50,22 +51,24 @@ export function FeedFallback({
       {(primaryAction || secondaryAction) && (
         <div className="mt-4 flex flex-col gap-3 sm:flex-row">
           {primaryAction && (
-            <button
+            <Button
               type="button"
+              variant="primary"
+              size="sm"
               onClick={primaryAction.onClick}
-              className="rounded-lg bg-[#1B75BB] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 cursor-pointer"
             >
               {primaryAction.label}
-            </button>
+            </Button>
           )}
           {secondaryAction && (
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={secondaryAction.onClick}
-              className="rounded-lg border border-[#1B75BB] px-5 py-2.5 text-sm font-semibold text-[#1B75BB] transition-colors hover:bg-blue-50 cursor-pointer"
             >
               {secondaryAction.label}
-            </button>
+            </Button>
           )}
         </div>
       )}

@@ -4,11 +4,17 @@ import { Alert } from "@/components/Alert";
 import { Button } from "@/components/Button";
 import { Pagination } from "@/components/Pagination";
 import { ModerationTabs } from "@/features/moderation/components/ModerationTabs";
-import { ReportList } from "@/features/moderation/components/ReportList";
-import { ConfirmResolutionModal } from "@/features/moderation/components/ConfirmResolutionModal";
-import { useModerationReports } from "@/features/moderation/useModerationReports";
-import type { Report } from "@/services/contracts/report";
-import bgDashboard from "@/assets/bg.svg";
+import { ReportedActivityList } from "@/features/moderation/components/ReportedActivityList";
+import { ModerationDecisionModal } from "@/features/moderation/components/ModerationDecisionModal";
+import { useReportedActivities } from "@/features/moderation/useReportedActivities";
+import { useAuth } from "@/hooks/useAuth";
+import type {
+  ModerationVerdict,
+  ReportedActivity,
+} from "@/services/contracts/moderation";
+import { PageBackground } from "@/components/PageBackground";
+import { LoadingStatus } from "@/components/LoadingStatus";
+import { Skeleton } from "@/components/Skeleton";
 import { PageTitle } from "../components/PageTitle";
 
 /**
@@ -30,11 +36,14 @@ export function ModerationPage() {
     selectTab,
     goToPage,
     retry,
-    removeOpenReport,
-  } = useModerationReports();
+    removeOpenActivity,
+  } = useReportedActivities();
+  const { user } = useAuth();
 
-  const [pendingReport, setPendingReport] = useState<Report | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [pendingDecision, setPendingDecision] = useState<{
+    item: ReportedActivity;
+    verdict: ModerationVerdict;
+  } | null>(null);
 
   const restoreFocusAfterRemoval = () => {
     requestAnimationFrame(() => {
@@ -49,43 +58,28 @@ export function ModerationPage() {
     });
   };
 
-  const handleSelectTab = (nextTab: typeof tab) => {
-    setNotice(null);
-    selectTab(nextTab);
-  };
-
-  const handleResolved = (resolved: Report) => {
-    setPendingReport(null);
-    setNotice(null);
-    removeOpenReport(resolved.id);
-    toast.success("Denúncia marcada como resolvida.");
+  const handleDecided = (activityId: string) => {
+    setPendingDecision(null);
+    removeOpenActivity(activityId);
+    toast.success("Decisão registrada.");
     restoreFocusAfterRemoval();
   };
 
-  const handleNotFound = (reportId: string, message: string) => {
-    setPendingReport(null);
-    setNotice(message);
-    removeOpenReport(reportId);
-    restoreFocusAfterRemoval();
+  const handleStale = (message: string) => {
+    setPendingDecision(null);
+    toast.info(message);
+    retry();
   };
 
   const emptyMessage =
     tab === "open"
-      ? "Nenhuma denúncia em aberto."
-      : "Nenhuma denúncia resolvida.";
+      ? "Nenhuma ação com denúncias abertas."
+      : "Nenhuma ação decidida.";
 
   return (
     <>
       <PageTitle title="Denúncias" />
-      <div
-        className="w-full flex-1"
-        style={{
-          backgroundImage: `url(${bgDashboard})`,
-          backgroundPosition: "top center",
-          backgroundRepeat: "no-repeat",
-          backgroundSize: "cover",
-        }}
-      >
+      <PageBackground className="w-full flex-1">
         <div ref={containerRef} className="page-container py-8">
           <div className="bg-white rounded-2xl shadow-sm p-6 sm:p-8 space-y-6">
             <h1 className="text-2xl font-bold text-gray-900">
@@ -100,34 +94,23 @@ export function ModerationPage() {
               <>
                 <ModerationTabs
                   activeTab={tab}
-                  onChange={handleSelectTab}
+                  onChange={selectTab}
                   panelId={panelId}
+                />
+
+                <LoadingStatus
+                  isLoading={isLoading}
+                  message="Carregando ações denunciadas…"
                 />
 
                 <div
                   id={panelId}
                   role="tabpanel"
                   aria-labelledby={`moderation-tab-${tab}`}
+                  aria-busy={isLoading}
                   className="space-y-6"
                 >
-                  {notice && (
-                    <div role="alert">
-                      <Alert
-                        type="warning"
-                        message={notice}
-                        onClose={() => setNotice(null)}
-                      />
-                    </div>
-                  )}
-
-                  {isLoading && (
-                    <p
-                      className="text-gray-500 text-center py-12"
-                      role="status"
-                    >
-                      Carregando denúncias…
-                    </p>
-                  )}
+                  {isLoading && <ReportedActivitiesSkeleton />}
 
                   {!isLoading && error && (
                     <div className="space-y-4" role="alert">
@@ -148,14 +131,13 @@ export function ModerationPage() {
                         </div>
                       ) : (
                         <>
-                          <ReportList
-                            reports={data.items}
-                            onResolve={
+                          <ReportedActivityList
+                            items={data.items}
+                            currentUserId={user?.id}
+                            onDecide={
                               tab === "open"
-                                ? (report) => {
-                                    setNotice(null);
-                                    setPendingReport(report);
-                                  }
+                                ? (item, verdict) =>
+                                    setPendingDecision({ item, verdict })
                                 : undefined
                             }
                           />
@@ -174,16 +156,44 @@ export function ModerationPage() {
             )}
           </div>
         </div>
-      </div>
+      </PageBackground>
 
-      {pendingReport && (
-        <ConfirmResolutionModal
-          report={pendingReport}
-          onClose={() => setPendingReport(null)}
-          onResolved={handleResolved}
-          onNotFound={handleNotFound}
+      {pendingDecision && (
+        <ModerationDecisionModal
+          item={pendingDecision.item}
+          verdict={pendingDecision.verdict}
+          onClose={() => setPendingDecision(null)}
+          onDecided={() => handleDecided(pendingDecision.item.activity.id)}
+          onStale={handleStale}
+          getFallbackFocus={() =>
+            document.getElementById(`moderation-tab-${tab}`)
+          }
         />
       )}
     </>
+  );
+}
+
+/** The card frame of ReportedActivityList, with a report row inside each. */
+function ReportedActivitiesSkeleton() {
+  return (
+    <ul aria-hidden="true" className="space-y-4">
+      {Array.from({ length: 3 }, (_, index) => (
+        <li
+          key={index}
+          className="rounded-xl border border-gray-300 bg-white p-5 shadow-xs space-y-4"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton radius="full" className="h-5 w-20" />
+          </div>
+          <Skeleton radius="lg" className="h-16 w-full" />
+          <div className="flex gap-2">
+            <Skeleton radius="lg" className="h-9 w-28" />
+            <Skeleton radius="lg" className="h-9 w-28" />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }

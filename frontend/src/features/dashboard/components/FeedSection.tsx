@@ -4,7 +4,7 @@ import { FeedTabs, type FeedKey } from "./FeedTabs";
 import { HelpaFeed } from "./HelpaFeed";
 import { SigaaFeed } from "../../sigaa/components/SigaaFeed";
 import { HeroBanner } from "./HeroBanner";
-import bgFeed from "../../../assets/bg.svg";
+import { PageBackground } from "@/components/PageBackground";
 import { useDebouncedValue } from "../../../hooks/useDebouncedValue";
 import { fetchActions } from "../services";
 import type { ActivityListItem } from "@/services/contracts/activity";
@@ -16,13 +16,6 @@ const INITIAL_LOCAL_FILTERS: Omit<FilterOptions, "status"> = {
   area: "all",
   actionType: "all",
   search: "",
-};
-
-const FEED_BACKGROUND_STYLE = {
-  backgroundImage: `url(${bgFeed})`,
-  backgroundPosition: "top center",
-  backgroundRepeat: "no-repeat",
-  backgroundSize: "cover",
 };
 
 interface FeedSectionProps {
@@ -175,10 +168,7 @@ export function FeedSection({ debounceMs = 400 }: FeedSectionProps) {
     <div className="w-full flex flex-col">
       <HeroBanner refreshKey={heroRefreshKey} />
 
-      <div
-        className="w-full min-h-[50vh] bg-white"
-        style={FEED_BACKGROUND_STYLE}
-      >
+      <PageBackground className="w-full min-h-[50vh] bg-white">
         <div className="page-container py-8 flex flex-col gap-8">
           <FeedTabs
             active={feed}
@@ -206,7 +196,7 @@ export function FeedSection({ debounceMs = 400 }: FeedSectionProps) {
             />
           )}
         </div>
-      </div>
+      </PageBackground>
     </div>
   );
 }

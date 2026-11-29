@@ -1,17 +1,18 @@
 import { useState } from "react";
+import { Button } from "@/components/Button";
 import { Menu, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
-import helpaBlueLogo from "../../../assets/helpa-logo-blue-text.svg";
-import { useAuth } from "../../../hooks/useAuth";
-import { useAuthStore } from "../../../stores/authStore";
-import type { ReturnToState } from "../../../routes/GuestRoute";
+import { HeaderLogo } from "@/components/HeaderLogo";
+import { HeaderNavMenu, HeaderNavTabs } from "@/components/HeaderNav";
+import { useAuth } from "@/hooks/useAuth";
+import { useAuthStore } from "@/stores/authStore";
+import type { ReturnToState } from "@/routes/GuestRoute";
 import {
   DESKTOP_SIDEBAR_ID,
   HEADER_LABELS,
-  HEADER_NAV_ITEMS,
-} from "../constants";
+} from "@/features/dashboard/constants";
 
-interface DashboardHeaderProps {
+interface SiteHeaderProps {
   /** Opens the drawer, below lg. */
   onToggleSidebar?: () => void;
   /** Collapses or reopens the sidebar, from lg up. */
@@ -19,11 +20,11 @@ interface DashboardHeaderProps {
   desktopSidebarCollapsed?: boolean;
 }
 
-export function DashboardHeader({
+export function SiteHeader({
   onToggleSidebar,
   onToggleDesktopSidebar,
   desktopSidebarCollapsed = false,
-}: DashboardHeaderProps) {
+}: SiteHeaderProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isAuthenticated } = useAuth();
@@ -37,11 +38,6 @@ export function DashboardHeader({
     navigate("/register", {
       state: { from: location } satisfies ReturnToState,
     });
-
-  const isNavItemActive = (itemPath: string) =>
-    itemPath === "/"
-      ? location.pathname === "/"
-      : location.pathname.startsWith(itemPath);
 
   const isVerifyingInitialSession =
     !isSessionVerified &&
@@ -65,11 +61,7 @@ export function DashboardHeader({
                 <span className="block size-6" />
               </span>
             )}
-            <img
-              src={helpaBlueLogo}
-              alt="helpa"
-              className="h-8 md:h-10 w-auto"
-            />
+            <HeaderLogo />
           </div>
           <div
             role="status"
@@ -123,11 +115,7 @@ export function DashboardHeader({
               className="shrink-0 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A]"
               aria-label={HEADER_LABELS.homeAriaLabel}
             >
-              <img
-                src={helpaBlueLogo}
-                alt="helpa"
-                className="h-8 md:h-10 w-auto"
-              />
+              <HeaderLogo />
             </button>
           </div>
         </div>
@@ -144,52 +132,28 @@ export function DashboardHeader({
           className="shrink-0 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A]"
           aria-label={HEADER_LABELS.homeAriaLabel}
         >
-          <img
-            src={helpaBlueLogo}
-            alt="helpa"
-            className="h-8 sm:h-9 md:h-10 w-auto"
-          />
+          <HeaderLogo />
         </button>
 
-        <nav
-          aria-label="Navegação principal"
-          className="hidden md:flex items-center gap-6 lg:gap-8"
-        >
-          {HEADER_NAV_ITEMS.map((item) => {
-            const active = isNavItemActive(item.path);
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => navigate(item.path)}
-                aria-current={active ? "page" : undefined}
-                className={`py-1 text-sm lg:text-[15px] font-medium rounded transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A] ${
-                  active
-                    ? "text-[#00579A] font-semibold"
-                    : "text-[#44474E] hover:text-[#00579A]"
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </nav>
+        <HeaderNavTabs label="Navegação principal" onSelect={navigate} />
 
         <div className="hidden md:flex items-center gap-3">
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={goToLogin}
-            className="px-4 py-2 text-sm lg:text-[15px] font-semibold text-[#000A1E] rounded-lg hover:bg-gray-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A]"
           >
             {HEADER_LABELS.login}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="primary"
+            size="sm"
             onClick={goToRegister}
-            className="px-5 py-2.5 text-sm lg:text-[15px] font-semibold text-white bg-primary rounded-lg hover:bg-primary-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A]"
           >
             {HEADER_LABELS.register}
-          </button>
+          </Button>
         </div>
 
         <button
@@ -209,44 +173,32 @@ export function DashboardHeader({
 
       {mobileGuestMenuOpen && (
         <div className="md:hidden bg-white border-t border-gray-100 px-4 pt-2 pb-4 flex flex-col gap-3">
-          <nav aria-label="Navegação mobile" className="flex flex-col gap-1">
-            {HEADER_NAV_ITEMS.map((item) => {
-              const active = isNavItemActive(item.path);
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setMobileGuestMenuOpen(false);
-                    navigate(item.path);
-                  }}
-                  aria-current={active ? "page" : undefined}
-                  className={`w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium ${
-                    active
-                      ? "bg-[#D6E3FF]/40 text-[#00579A] font-semibold"
-                      : "text-gray-700 hover:bg-gray-50"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
+          <HeaderNavMenu
+            label="Navegação mobile"
+            onSelect={(path) => {
+              setMobileGuestMenuOpen(false);
+              navigate(path);
+            }}
+          />
           <div className="flex gap-2 pt-2 border-t border-gray-100">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={goToLogin}
-              className="flex-1 py-2 text-sm font-semibold text-[#000A1E] border border-gray-200 rounded-lg"
+              className="flex-1"
             >
               {HEADER_LABELS.login}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="primary"
+              size="sm"
               onClick={goToRegister}
-              className="flex-1 py-2 text-sm font-semibold text-white bg-primary rounded-lg"
+              className="flex-1"
             >
               {HEADER_LABELS.register}
-            </button>
+            </Button>
           </div>
         </div>
       )}
