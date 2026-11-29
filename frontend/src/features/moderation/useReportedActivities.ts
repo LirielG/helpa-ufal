@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "react-toastify";
 import type {
   ListReportedActivitiesResponse,
   ReportedActivityStatus,
@@ -24,6 +25,30 @@ export function useReportedActivities() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<ReportsListError | null>(null);
 
+  // Mirrors of the state above, written together with it. A decision modal
+  // calls `removeOpenActivity` from the render in which its request started,
+  // so reading state from that closure could undo a refetch that settled in
+  // the meantime.
+  const tabRef = useRef(tab);
+  const pageRef = useRef(page);
+  const dataRef = useRef(data);
+
+  const commitTab = useCallback((next: ModerationTab) => {
+    tabRef.current = next;
+    setTab(next);
+  }, []);
+  const commitPage = useCallback((next: number) => {
+    pageRef.current = next;
+    setPage(next);
+  }, []);
+  const commitData = useCallback(
+    (next: ListReportedActivitiesResponse | null) => {
+      dataRef.current = next;
+      setData(next);
+    },
+    [],
+  );
+
   // Overlapping tab/page switches can settle out of order; only the latest
   // request may update the screen.
   const latestRequest = useRef(0);
@@ -45,9 +70,9 @@ export function useReportedActivities() {
       const isCurrent = () => requestId === latestRequest.current;
 
       isFetching.current = true;
-      setTab(targetTab);
-      setPage(targetPage);
-      if (clearCurrentData) setData(null);
+      commitTab(targetTab);
+      commitPage(targetPage);
+      if (clearCurrentData) commitData(null);
       if (!silent) {
         setIsLoading(true);
         setError(null);
@@ -72,17 +97,25 @@ export function useReportedActivities() {
           response.total > 0 &&
           targetPage > response.totalPages
         ) {
-          setPage(response.totalPages);
+          commitPage(response.totalPages);
           response = await load(response.totalPages);
           if (!isCurrent()) return;
         }
 
         setError(null);
-        setData(response);
+        commitData(response);
       } catch (err) {
         if (!isCurrent()) return;
 
-        setError(resolveReportsListError(err));
+        const resolved = resolveReportsListError(err);
+        // A silent refetch only tops up a list that is already correct, so a
+        // transient failure must not replace that list with the error alert.
+        // Errors that retrying won't fix (403, 404) still take over the page.
+        if (silent && resolved?.canRetry !== false) {
+          if (resolved) toast.error(resolved.message);
+          return;
+        }
+        setError(resolved);
       } finally {
         if (isCurrent()) {
           isFetching.current = false;
@@ -90,7 +123,7 @@ export function useReportedActivities() {
         }
       }
     },
-    [],
+    [commitTab, commitPage, commitData],
   );
 
   useEffect(() => {
@@ -137,6 +170,9 @@ export function useReportedActivities() {
    */
   const removeOpenActivity = useCallback(
     (activityId: string) => {
+      const data = dataRef.current;
+      const page = pageRef.current;
+      const tab = tabRef.current;
       if (
         !data ||
         !data.items.some((item) => item.activity.id === activityId)
@@ -156,7 +192,7 @@ export function useReportedActivities() {
         return;
       }
 
-      setData({
+      commitData({
         ...data,
         items: nextItems,
         total: nextTotal,
@@ -167,7 +203,7 @@ export function useReportedActivities() {
         void runLoad(tab, page, { silent: true });
       }
     },
-    [data, page, tab, runLoad],
+    [runLoad, commitData],
   );
 
   const totalPages = data?.totalPages ?? 0;
