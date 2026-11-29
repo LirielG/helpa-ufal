@@ -98,6 +98,48 @@ examples:
             "totalPages": 1
           }
 
+  - name: 200 - Manager is the activity author
+    description: The manager who wrote the activity sees only each report's category — reporter, description and createdAt are null in openReports[] and in decisions[].reports[], whatever the stored values. Other managers see everything. Here reporter null does not mean the account was removed.
+    request:
+      url: "{{baseUrl}}/reported-activities"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "items": [
+              {
+                "activity": {
+                  "id": "22ac40bd-e160-4c6e-8505-b63913d2482f",
+                  "title": "Oficina de Introdução à Programação",
+                  "status": "OPEN",
+                  "authorId": "a1b2c3d4-0000-4000-8000-000000000001",
+                  "removedByModerationAt": null
+                },
+                "openReports": [
+                  {
+                    "id": "b2c3d4e5-0000-4000-8000-000000000007",
+                    "category": "MISINFORMATION",
+                    "description": null,
+                    "createdAt": null,
+                    "reporter": null
+                  }
+                ],
+                "decisions": []
+              }
+            ],
+            "total": 1,
+            "page": 1,
+            "limit": 20,
+            "totalPages": 1
+          }
+
   - name: 200 - Empty list
     description: Nothing matches the filter, or page is beyond the last one. Never 404.
     request:

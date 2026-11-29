@@ -14,7 +14,8 @@ export type ModerationReportItem = {
   id: string;
   category: ReportReason;
   description: string | null;
-  createdAt: Date;
+  /** null only for the activity's author (see hideReportersFromAuthor). */
+  createdAt: Date | null;
   reporter: ModerationUserSummary | null;
 };
 
@@ -123,6 +124,28 @@ export function toModerationDecisionResponse(
       ? { id: decision.decidedBy.id, fullName: decision.decidedBy.fullName }
       : null,
     reports: decision.reports.map(toModerationReportItem),
+  };
+}
+
+// The date goes too: with few reports, the author can often tell who sent one
+// from the day it arrived.
+function withoutReporterIdentity(
+  report: ModerationReportItem,
+): ModerationReportItem {
+  return { ...report, description: null, createdAt: null, reporter: null };
+}
+
+/** The item as its own author sees it: every report keeps only its category. */
+export function hideReportersFromAuthor(
+  item: ReportedActivityItem,
+): ReportedActivityItem {
+  return {
+    ...item,
+    openReports: item.openReports.map(withoutReporterIdentity),
+    decisions: item.decisions.map((decision) => ({
+      ...decision,
+      reports: decision.reports.map(withoutReporterIdentity),
+    })),
   };
 }
 

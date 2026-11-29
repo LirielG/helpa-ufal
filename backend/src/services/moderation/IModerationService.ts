@@ -11,6 +11,7 @@ import type { Paginated } from "@/types/pagination.js";
 export interface IModerationService {
   listReportedActivities(
     query: ListReportedActivitiesQuery,
+    viewerId: string,
   ): Promise<Paginated<ReportedActivityItem>>;
 
   createDecision(

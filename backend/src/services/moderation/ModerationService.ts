@@ -14,9 +14,10 @@ import type {
   CreateModerationDecisionInput,
   ListReportedActivitiesQuery,
 } from "@/schemas/moderation/moderationSchemas.js";
-import type {
-  ModerationDecisionResponse,
-  ReportedActivityItem,
+import {
+  hideReportersFromAuthor,
+  type ModerationDecisionResponse,
+  type ReportedActivityItem,
 } from "@/types/moderation.js";
 import { type Paginated, toPaginated } from "@/types/pagination.js";
 import type { IModerationService } from "./IModerationService.js";
@@ -38,11 +39,20 @@ class ModerationService implements IModerationService {
 
   public async listReportedActivities(
     query: ListReportedActivitiesQuery,
+    viewerId: string,
   ): Promise<Paginated<ReportedActivityItem>> {
     const { items, total } =
       await this._moderationRepository.listReportedActivities(query);
 
-    return toPaginated(items, total, query.page, query.limit);
+    // A manager who wrote the activity cannot judge it, and must not learn who
+    // reported it, what they wrote or when: only the categories reach them.
+    const visibleItems = items.map((item) =>
+      item.activity.authorId === viewerId
+        ? hideReportersFromAuthor(item)
+        : item,
+    );
+
+    return toPaginated(visibleItems, total, query.page, query.limit);
   }
 
   public async createDecision(
