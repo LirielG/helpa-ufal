@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Outlet, useLocation, useMatch, useNavigate } from "react-router";
 import { Plus } from "lucide-react";
 import { ActionRegister } from "./ActionForm";
-import { DashboardHeader } from "./DashboardHeader";
+import { SiteHeader } from "@/components/SiteHeader";
 import { DashboardSidebar } from "./DashboardSidebar";
 import {
   DashboardShellContext,
@@ -155,7 +155,7 @@ export function DashboardShell() {
   return (
     <DashboardShellContext.Provider value={shell}>
       <div className="min-h-screen flex flex-col bg-gray-50">
-        <DashboardHeader
+        <SiteHeader
           onToggleSidebar={() => setMobileSidebarOpen(true)}
           onToggleDesktopSidebar={() =>
             setDesktopSidebarCollapsed((collapsed) => !collapsed)

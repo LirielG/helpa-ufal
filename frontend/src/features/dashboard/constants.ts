@@ -86,6 +86,7 @@ export const FILTER_OPTIONS = {
 export const HEADER_NAV_ITEMS = [
   { id: "sobre", label: "Sobre o Projeto", path: "/" },
   { id: "como-funciona", label: "Como Funciona", path: "/how-it-works" },
+  { id: "validar", label: "Validar certificado", path: "/validate" },
   { id: "acoes", label: "Ações", path: "/dashboard" },
 ] as const;
 

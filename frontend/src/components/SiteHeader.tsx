@@ -3,16 +3,16 @@ import { Button } from "@/components/Button";
 import { Menu, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import { HeaderLogo } from "@/components/HeaderLogo";
-import { useAuth } from "../../../hooks/useAuth";
-import { useAuthStore } from "../../../stores/authStore";
-import type { ReturnToState } from "../../../routes/GuestRoute";
+import { useAuth } from "@/hooks/useAuth";
+import { useAuthStore } from "@/stores/authStore";
+import type { ReturnToState } from "@/routes/GuestRoute";
 import {
   DESKTOP_SIDEBAR_ID,
   HEADER_LABELS,
   HEADER_NAV_ITEMS,
-} from "../constants";
+} from "@/features/dashboard/constants";
 
-interface DashboardHeaderProps {
+interface SiteHeaderProps {
   /** Opens the drawer, below lg. */
   onToggleSidebar?: () => void;
   /** Collapses or reopens the sidebar, from lg up. */
@@ -20,11 +20,11 @@ interface DashboardHeaderProps {
   desktopSidebarCollapsed?: boolean;
 }
 
-export function DashboardHeader({
+export function SiteHeader({
   onToggleSidebar,
   onToggleDesktopSidebar,
   desktopSidebarCollapsed = false,
-}: DashboardHeaderProps) {
+}: SiteHeaderProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isAuthenticated } = useAuth();

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { render, screen, signIn, signOut } from "@/test";
 import { Navbar } from "../Navbar";
 import { HomeHeader } from "@/features/home/components/HomeHeader";
-import { DashboardHeader } from "@/features/dashboard/components/DashboardHeader";
+import { SiteHeader } from "@/components/SiteHeader";
 import { CertificateValidation } from "@/pages/CertificateValidation";
 
 const HEADER_LOGO_SIZE = "h-8 sm:h-9 md:h-10";
@@ -27,13 +27,13 @@ describe("header logo", () => {
     ["Home header", () => <HomeHeader />, "/", "visitor"],
     [
       "dashboard header for a visitor",
-      () => <DashboardHeader />,
+      () => <SiteHeader />,
       "/dashboard",
       "visitor",
     ],
     [
       "dashboard header for a signed-in user",
-      () => <DashboardHeader onToggleSidebar={() => {}} />,
+      () => <SiteHeader onToggleSidebar={() => {}} />,
       "/dashboard",
       "signed-in",
     ],
@@ -50,12 +50,9 @@ describe("header logo", () => {
     expect(logo).not.toHaveClass("md:h-12");
   });
 
-  it.each([
-    ["Navbar", () => <Navbar />],
-    ["certificate validation", () => <CertificateValidation />],
-  ])("still leads Home in the %s", (_, ui) => {
+  it("still leads Home in the Navbar", () => {
     signOut();
-    render(ui(), { route: "/validate" });
+    render(<Navbar />, { route: "/login" });
 
     expect(
       screen.getByRole("link", { name: "Ir para a página inicial do Helpa" }),

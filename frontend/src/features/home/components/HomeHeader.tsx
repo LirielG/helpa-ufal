@@ -7,8 +7,8 @@ import { HeaderLogo } from "@/components/HeaderLogo";
 const NAV_TABS = [
   { path: "/", label: "Sobre o Projeto" },
   { path: "/how-it-works", label: "Como Funciona" },
-  { path: "/dashboard", label: "Ações" },
   { path: "/validate", label: "Validar certificado" },
+  { path: "/dashboard", label: "Ações" },
 ] as const;
 
 export function HomeHeader() {

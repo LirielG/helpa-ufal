@@ -20,7 +20,7 @@ describe("HomeHeader", () => {
   // Whoever validates a certificate usually has no account and lands on Home;
   // the footer link alone was easy to miss.
   it.each(["/", "/how-it-works"])(
-    "lists Validar certificado after Ações on %s and opens /validate",
+    "lists Validar certificado third, before Ações, on %s and opens /validate",
     async (route) => {
       const user = userEvent.setup();
       renderHeaderAt(route);
@@ -34,8 +34,8 @@ describe("HomeHeader", () => {
       expect(labels).toEqual([
         "Sobre o Projeto",
         "Como Funciona",
-        "Ações",
         "Validar certificado",
+        "Ações",
       ]);
 
       await user.click(

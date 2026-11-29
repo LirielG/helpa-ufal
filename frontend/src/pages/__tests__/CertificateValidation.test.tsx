@@ -12,6 +12,7 @@ import {
   signIn,
   waitFor,
   signOut,
+  within,
 } from "@/test";
 import { CertificateValidation } from "@/pages/CertificateValidation";
 import { PublicRoute } from "@/routes/PublicRoute";
@@ -37,6 +38,17 @@ function renderPage(route: string) {
       <LocationProbe />
     </>,
     { route, path: "/validate/:validationCode?" },
+  );
+}
+
+/** Renders the page with every other route showing where it led. */
+function renderPageWithOtherRoutes(route: string) {
+  return render(
+    <Routes>
+      <Route path="/validate" element={<CertificateValidation />} />
+      <Route path="*" element={<LocationProbe />} />
+    </Routes>,
+    { route },
   );
 }
 
@@ -283,33 +295,79 @@ describe("CertificateValidation", () => {
     });
   });
 
-  describe("Helpa logo link", () => {
-    it("renders the logo as a link to / for a visitor", () => {
+  describe("header", () => {
+    it("gives a visitor the site navigation, Entrar and Cadastrar-se, and no Explorar ações", () => {
+      signOut();
       renderPage("/validate");
 
-      const logoLink = screen.getByRole("link", {
-        name: "Ir para a página inicial do Helpa",
+      const nav = screen.getByRole("navigation", {
+        name: "Navegação principal",
       });
-
-      expect(logoLink).toBeInTheDocument();
-      expect(logoLink).toHaveAttribute("href", "/");
+      expect(
+        within(nav)
+          .getAllByRole("button")
+          .map((button) => button.textContent),
+      ).toEqual([
+        "Sobre o Projeto",
+        "Como Funciona",
+        "Validar certificado",
+        "Ações",
+      ]);
+      expect(screen.getByRole("button", { name: "Entrar" })).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: "Cadastrar-se" }),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole("link", { name: "Explorar ações" }),
+      ).not.toBeInTheDocument();
     });
 
-    it("renders the logo as a link to /dashboard for a signed-in user", () => {
+    it("gives a signed-in user the signed-in header, with no visitor buttons", () => {
       signIn({ fullName: "Carlos Silva" });
       renderPage("/validate");
 
-      const logoLink = screen.getByRole("link", {
-        name: "Ir para a página inicial do Helpa",
-      });
+      expect(
+        screen.queryByRole("button", { name: "Entrar" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("navigation", { name: "Navegação principal" }),
+      ).not.toBeInTheDocument();
+    });
 
-      expect(logoLink).toBeInTheDocument();
-      expect(logoLink).toHaveAttribute("href", "/dashboard");
+    it("sends a visitor's logo click to /", async () => {
+      signOut();
+      const { user } = renderPageWithOtherRoutes("/validate");
+
+      await user.click(
+        screen.getByRole("button", {
+          name: "Ir para a página inicial do Helpa",
+        }),
+      );
+
+      expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/);
+    });
+
+    it("sends a signed-in user's logo click to /dashboard", async () => {
+      signIn({ fullName: "Carlos Silva" });
+      const { user } = renderPageWithOtherRoutes("/validate");
+
+      await user.click(
+        screen.getByRole("button", {
+          name: "Ir para a página inicial do Helpa",
+        }),
+      );
+
+      expect(screen.getByTestId("location")).toHaveTextContent("/dashboard");
     });
   });
 });
 
 describe("navigation", () => {
+  const feedTab = () =>
+    within(
+      screen.getByRole("navigation", { name: "Navegação principal" }),
+    ).getByRole("button", { name: "Ações" });
+
   function renderValidationFlow(route: string) {
     return render(
       <Routes>
@@ -342,13 +400,7 @@ describe("navigation", () => {
 
     await screen.findByText("Certificado autêntico");
 
-    const exploreLink = screen.getByRole("link", {
-      name: "Explorar ações",
-    });
-    expect(exploreLink).toBeVisible();
-    expect(exploreLink).toHaveAttribute("href", "/dashboard");
-
-    await user.click(exploreLink);
+    await user.click(feedTab());
 
     expect(
       await screen.findByRole("heading", { name: "Feed de ações" }),
@@ -360,7 +412,7 @@ describe("navigation", () => {
     const { user } = renderValidationFlow("/validate");
 
     await user.type(screen.getByLabelText("Código de validação"), "7KQ4MX9T2R");
-    await user.click(screen.getByRole("link", { name: "Explorar ações" }));
+    await user.click(feedTab());
 
     expect(
       await screen.findByRole("heading", { name: "Feed de ações" }),
@@ -378,7 +430,7 @@ describe("navigation", () => {
 
     expect(screen.getByText("Consultando certificado…")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("link", { name: "Explorar ações" }));
+    await user.click(feedTab());
 
     expect(
       await screen.findByRole("heading", { name: "Feed de ações" }),
@@ -395,7 +447,7 @@ describe("navigation", () => {
     const { user } = renderValidationFlow("/validate/0000000000");
 
     await screen.findByText("Código não encontrado");
-    await user.click(screen.getByRole("link", { name: "Explorar ações" }));
+    await user.click(feedTab());
 
     expect(
       await screen.findByRole("heading", { name: "Feed de ações" }),
@@ -407,7 +459,7 @@ describe("navigation", () => {
     const { user } = renderValidationFlow("/validate/7KQ4MX9T2R");
 
     await screen.findByText(/não foi possível consultar o certificado/i);
-    await user.click(screen.getByRole("link", { name: "Explorar ações" }));
+    await user.click(feedTab());
 
     expect(
       await screen.findByRole("heading", { name: "Feed de ações" }),
