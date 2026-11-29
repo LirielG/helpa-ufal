@@ -28,7 +28,8 @@ type ProfileState = {
 /**
  * Layout route shared by the pages with the dashboard header and, for a
  * signed-in user, the sidebar. It stays mounted while the user moves between
- * those pages, so the sidebar keeps its state and its profile is fetched once.
+ * those pages, so the sidebar keeps its state and its profile is fetched once
+ * (and again when the tab becomes visible), not on every page.
  */
 export function DashboardShell() {
   const navigate = useNavigate();
@@ -49,6 +50,9 @@ export function DashboardShell() {
   const [options, setOptions] = useState<DashboardShellOptions>({});
   const [profileState, setProfileState] = useState<ProfileState | null>(null);
   const [profileReloads, setProfileReloads] = useState(0);
+  // Counts the profiles pages hand over, so a reread sent before one of them
+  // knows its answer is older and drops it.
+  const profileHandOvers = useRef(0);
 
   const { isOpen, openRegisterModal, closeRegisterModal, onSuccessCallback } =
     useActionRegister();
@@ -111,6 +115,38 @@ export function DashboardShell() {
     };
   }, [userId, profileReloads]);
 
+  // Hours are granted on someone else's screen (attendance, certificates), so
+  // a tab left open shows stale totals. Rereading on return keeps the sidebar
+  // current without polling; a failed reread keeps what is already shown.
+  useEffect(() => {
+    if (!userId) return;
+
+    let latestRead = 0;
+
+    const rereadProfile = () => {
+      if (document.visibilityState !== "visible") return;
+
+      const read = ++latestRead;
+      const handOversAtStart = profileHandOvers.current;
+      getProfile()
+        .then((data) => {
+          if (read !== latestRead) return;
+          if (profileHandOvers.current !== handOversAtStart) return;
+
+          // Marked synced: it is newer than a first read still in flight.
+          setProfileState({ userId, data, failed: false, synced: true });
+        })
+        .catch(() => {});
+    };
+
+    document.addEventListener("visibilitychange", rereadProfile);
+    return () => {
+      // Invalidates a reread in flight, so it never lands on another user.
+      latestRead += 1;
+      document.removeEventListener("visibilitychange", rereadProfile);
+    };
+  }, [userId]);
+
   const retryProfile = () => {
     if (ownProfileState) {
       setProfileState({ ...ownProfileState, failed: false });
@@ -122,13 +158,15 @@ export function DashboardShell() {
     () => ({
       setOptions,
       // Keyed by the profile's own id: one of another account is never shown.
-      syncProfile: (profile: UserProfile) =>
+      syncProfile: (profile: UserProfile) => {
+        profileHandOvers.current += 1;
         setProfileState({
           userId: profile.id,
           data: profile,
           failed: false,
           synced: true,
-        }),
+        });
+      },
     }),
     [],
   );
