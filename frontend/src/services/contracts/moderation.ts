@@ -25,9 +25,14 @@ export interface ModerationUser {
 export interface ModerationReport {
   id: string;
   category: ReportReason;
+  /** Always null for the activity's author, who sees only the category. */
   description: string | null;
-  createdAt: string;
-  /** null when the reporter's account was removed. */
+  /** Always null for the activity's author. */
+  createdAt: string | null;
+  /**
+   * null when the reporter's account was removed, and always null for the
+   * activity's author.
+   */
   reporter: ModerationUser | null;
 }
 

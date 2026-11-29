@@ -639,6 +639,37 @@ describe("ModerationPage", () => {
       ).toBeInTheDocument();
     });
 
+    it("shows the activity's author only each report's category", async () => {
+      const manager = signIn({ isManager: true });
+      serveQueue([
+        makeReportedActivity({
+          activity: { title: "Minha ação", authorId: manager.id },
+          openReports: [
+            makeModerationReport({
+              category: "SPAM",
+              description: null,
+              createdAt: null,
+              reporter: null,
+            }),
+          ],
+        }),
+      ]);
+
+      renderModerationPage();
+
+      await screen.findByRole("link", { name: "Minha ação" });
+      const card = cardFor("Minha ação");
+      expect(
+        within(card).getByText("Spam ou divulgação indevida"),
+      ).toBeInTheDocument();
+      expect(within(card).queryByText("Sem descrição")).not.toBeInTheDocument();
+      expect(
+        within(card).queryByText(/Denunciado por/),
+      ).not.toBeInTheDocument();
+      expect(within(card).queryByText(/\d{2}\/\d{2}\/\d{4}/)).toBeNull();
+      expect(within(card).queryByText("Data não definida")).toBeNull();
+    });
+
     it("disables only removal for a completed activity", async () => {
       signIn({ isManager: true });
       serveQueue([
