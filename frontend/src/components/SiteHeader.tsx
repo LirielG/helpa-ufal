@@ -3,13 +3,13 @@ import { Button } from "@/components/Button";
 import { Menu, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import { HeaderLogo } from "@/components/HeaderLogo";
+import { HeaderNavMenu, HeaderNavTabs } from "@/components/HeaderNav";
 import { useAuth } from "@/hooks/useAuth";
 import { useAuthStore } from "@/stores/authStore";
 import type { ReturnToState } from "@/routes/GuestRoute";
 import {
   DESKTOP_SIDEBAR_ID,
   HEADER_LABELS,
-  HEADER_NAV_ITEMS,
 } from "@/features/dashboard/constants";
 
 interface SiteHeaderProps {
@@ -38,11 +38,6 @@ export function SiteHeader({
     navigate("/register", {
       state: { from: location } satisfies ReturnToState,
     });
-
-  const isNavItemActive = (itemPath: string) =>
-    itemPath === "/"
-      ? location.pathname === "/"
-      : location.pathname.startsWith(itemPath);
 
   const isVerifyingInitialSession =
     !isSessionVerified &&
@@ -140,29 +135,7 @@ export function SiteHeader({
           <HeaderLogo />
         </button>
 
-        <nav
-          aria-label="Navegação principal"
-          className="hidden md:flex items-center gap-6 lg:gap-8"
-        >
-          {HEADER_NAV_ITEMS.map((item) => {
-            const active = isNavItemActive(item.path);
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => navigate(item.path)}
-                aria-current={active ? "page" : undefined}
-                className={`py-1 text-sm lg:text-[15px] font-medium rounded transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A] ${
-                  active
-                    ? "text-[#00579A] font-semibold"
-                    : "text-[#44474E] hover:text-[#00579A]"
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </nav>
+        <HeaderNavTabs label="Navegação principal" onSelect={navigate} />
 
         <div className="hidden md:flex items-center gap-3">
           <Button
@@ -200,29 +173,13 @@ export function SiteHeader({
 
       {mobileGuestMenuOpen && (
         <div className="md:hidden bg-white border-t border-gray-100 px-4 pt-2 pb-4 flex flex-col gap-3">
-          <nav aria-label="Navegação mobile" className="flex flex-col gap-1">
-            {HEADER_NAV_ITEMS.map((item) => {
-              const active = isNavItemActive(item.path);
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setMobileGuestMenuOpen(false);
-                    navigate(item.path);
-                  }}
-                  aria-current={active ? "page" : undefined}
-                  className={`w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium ${
-                    active
-                      ? "bg-[#D6E3FF]/40 text-[#00579A] font-semibold"
-                      : "text-gray-700 hover:bg-gray-50"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
+          <HeaderNavMenu
+            label="Navegação mobile"
+            onSelect={(path) => {
+              setMobileGuestMenuOpen(false);
+              navigate(path);
+            }}
+          />
           <div className="flex gap-2 pt-2 border-t border-gray-100">
             <Button
               type="button"
