@@ -11,7 +11,11 @@ import {
   ApiError,
   isActivityRemoved,
 } from "../../../services/apiError";
-import { useDialog } from "../../../hooks/useDialog";
+import {
+  Modal,
+  ModalConfirmation,
+  ModalNotice,
+} from "../../../components/Modal";
 import { toast } from "react-toastify";
 
 type ModalStep = "confirm" | "loading" | "error";
@@ -36,11 +40,6 @@ export function EnrollmentModal({
   const [step, setStep] = useState<ModalStep>("confirm");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const dialogRef = useDialog({
-    onClose,
-    closeDisabled: isSubmitting,
-    getFallbackFocus,
-  });
 
   const handleConfirm = async () => {
     if (isSubmitting) return; // Prevent double-click
@@ -86,100 +85,79 @@ export function EnrollmentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
-      <button
-        type="button"
-        aria-label="Fechar modal"
-        className="absolute inset-0 bg-black/40 cursor-pointer"
-        onClick={step !== "loading" ? onClose : undefined}
-      />
-
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
-      >
-        <div className="px-8 py-8 flex flex-col items-center gap-5 text-center">
-          {step === "error" && (
-            <>
-              <h2 id={titleId} className="sr-only">
-                Erro ao realizar inscrição
-              </h2>
-              <Alert
-                type="error"
-                message={errorMessage ?? "Erro ao realizar inscrição."}
-                onClose={handleRetry}
-              />
-              <div className="flex gap-3 w-full">
-                <Button
-                  variant="secondary"
-                  size="md"
-                  className="flex-1"
-                  onClick={onClose}
-                >
-                  Fechar
-                </Button>
-                <Button
-                  variant="primary"
-                  size="md"
-                  className="flex-1"
-                  onClick={handleRetry}
-                >
-                  Tentar novamente
-                </Button>
-              </div>
-            </>
-          )}
-
-          {(step === "confirm" || step === "loading") && (
-            <>
-              <div className="size-14 rounded-full bg-blue-100 flex items-center justify-center">
-                <UserPlus className="size-7 text-blue-600" />
-              </div>
-              <div>
-                <h2 id={titleId} className="text-xl font-bold text-gray-900">
-                  Confirmar inscrição
-                </h2>
-                <p className="text-sm text-gray-500 mt-1">
-                  Você está prestes a se inscrever em:
-                </p>
-              </div>
-              <ActionSummary action={action} />
-              <div className="w-full border border-yellow-300 bg-yellow-50 rounded-xl px-5 py-4 text-sm text-left text-yellow-800">
-                <span className="font-semibold">Atenção: </span>
-                Ao confirmar, você se compromete a participar da atividade.
-                Certifique-se de estar disponível nas datas e horários
-                informados.
-              </div>
-              <div className="flex gap-16 w-full">
-                <Button
-                  variant="danger"
-                  size="md"
-                  rounded
-                  className="flex-1"
-                  disabled={step === "loading" || isSubmitting}
-                  onClick={onClose}
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  variant="primary"
-                  size="md"
-                  rounded
-                  className="flex-1"
-                  disabled={isSubmitting}
-                  isLoading={step === "loading"}
-                  onClick={handleConfirm}
-                >
-                  Confirmar
-                </Button>
-              </div>
-            </>
-          )}
+    <Modal
+      onClose={onClose}
+      closeDisabled={isSubmitting}
+      labelledBy={titleId}
+      getFallbackFocus={getFallbackFocus}
+    >
+      {step === "error" ? (
+        <div className="min-h-0 overflow-y-auto px-8 py-8 flex flex-col items-center gap-5 text-center">
+          <h2 id={titleId} className="sr-only">
+            Erro ao realizar inscrição
+          </h2>
+          <Alert
+            type="error"
+            message={errorMessage ?? "Erro ao realizar inscrição."}
+            onClose={handleRetry}
+          />
+          <div className="flex gap-3 w-full">
+            <Button
+              variant="secondary"
+              size="md"
+              className="flex-1"
+              onClick={onClose}
+            >
+              Fechar
+            </Button>
+            <Button
+              variant="primary"
+              size="md"
+              className="flex-1"
+              onClick={handleRetry}
+            >
+              Tentar novamente
+            </Button>
+          </div>
         </div>
-      </div>
-    </div>
+      ) : (
+        <ModalConfirmation
+          icon={UserPlus}
+          tone="neutral"
+          titleId={titleId}
+          title="Confirmar inscrição"
+          description="Você está prestes a se inscrever em:"
+          actions={
+            <>
+              <Button
+                variant="secondary"
+                size="md"
+                rounded
+                disabled={step === "loading" || isSubmitting}
+                onClick={onClose}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="primary"
+                size="md"
+                rounded
+                disabled={isSubmitting}
+                isLoading={step === "loading"}
+                onClick={handleConfirm}
+              >
+                Confirmar
+              </Button>
+            </>
+          }
+        >
+          <ActionSummary action={action} />
+          <ModalNotice>
+            Ao confirmar, você se compromete a participar da atividade.
+            Certifique-se de estar disponível nas datas e horários informados.
+          </ModalNotice>
+        </ModalConfirmation>
+      )}
+    </Modal>
   );
 }

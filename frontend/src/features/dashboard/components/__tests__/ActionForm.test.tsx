@@ -176,6 +176,72 @@ describe("ActionRegister", () => {
     expect(onCloseMock).toHaveBeenCalledTimes(1);
   });
 
+  it("closes on Escape and on the overlay when the form is untouched", async () => {
+    const onCloseMock = vi.fn();
+    const { user } = render(
+      <ActionRegister isOpen onClose={onCloseMock} onSuccess={vi.fn()} />,
+    );
+
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Fechar modal" }));
+
+    expect(screen.queryByText("Descartar esta ação?")).toBeNull();
+    expect(onCloseMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["Escape", "keyboard"],
+    ["a click on the overlay", "overlay"],
+  ] as const)(
+    "asks to discard a modified form on %s",
+    async (_label, trigger) => {
+      const onCloseMock = vi.fn();
+      const { user } = render(
+        <ActionRegister isOpen onClose={onCloseMock} onSuccess={vi.fn()} />,
+      );
+
+      await user.type(
+        screen.getByPlaceholderText("Digite o título da sua ação"),
+        "Ação de Limpeza",
+      );
+      if (trigger === "keyboard") {
+        await user.keyboard("{Escape}");
+      } else {
+        await user.click(screen.getByRole("button", { name: "Fechar modal" }));
+      }
+
+      expect(
+        screen.getByRole("dialog", { name: "Descartar esta ação?" }),
+      ).toBeInTheDocument();
+      expect(onCloseMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it("closes only the discard prompt on Escape and keeps the typed data", async () => {
+    const onCloseMock = vi.fn();
+    const { user } = render(
+      <ActionRegister isOpen onClose={onCloseMock} onSuccess={vi.fn()} />,
+    );
+
+    await user.type(
+      screen.getByPlaceholderText("Digite o título da sua ação"),
+      "Ação de Limpeza",
+    );
+    await user.click(screen.getByRole("button", { name: /Cancelar/i }));
+    await user.keyboard("{Escape}");
+
+    expect(
+      screen.queryByRole("dialog", { name: "Descartar esta ação?" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("dialog", { name: "Criar uma ação" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText("Digite o título da sua ação"),
+    ).toHaveValue("Ação de Limpeza");
+    expect(onCloseMock).not.toHaveBeenCalled();
+  });
+
   it("closes the modal, shows a toast, and passes the created id to onSuccess without a second modal", async () => {
     const onCloseMock = vi.fn();
     const onSuccessMock = vi.fn();

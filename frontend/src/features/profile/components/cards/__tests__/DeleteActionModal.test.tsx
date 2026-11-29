@@ -41,4 +41,26 @@ describe("DeleteActionModal", () => {
     expect(screen.getByRole("button", { name: "Não" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Excluindo..." })).toBeDisabled();
   });
+
+  it("closes on Escape and on the overlay, except while deleting", async () => {
+    const onClose = vi.fn();
+    const { user, rerender } = render(
+      <DeleteActionModal onConfirmDelete={vi.fn()} onClose={onClose} />,
+    );
+
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Fechar modal" }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+
+    rerender(
+      <DeleteActionModal
+        isLoading
+        onConfirmDelete={vi.fn()}
+        onClose={onClose}
+      />,
+    );
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Fechar modal" }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
 });

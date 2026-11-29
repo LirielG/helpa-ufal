@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/Button";
 import { flushSync } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router";
 import { User } from "lucide-react";
@@ -135,13 +136,14 @@ export function Profile() {
           {!isLoading && loadError && (
             <div className="flex flex-col items-center justify-center gap-4 py-12 text-center">
               <Alert type="error" message={loadError} />
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="md"
                 onClick={handleRetry}
-                className="px-4 py-2 bg-[#1B75BB] text-white rounded-lg hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B75BB] transition-colors font-medium cursor-pointer"
               >
                 Tentar novamente
-              </button>
+              </Button>
             </div>
           )}
 

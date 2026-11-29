@@ -1,3 +1,4 @@
+import { Button } from "@/components/Button";
 import {
   ArrowDown,
   Compass,
@@ -94,22 +95,25 @@ export function AboutSection() {
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto pt-1">
-            <button
+            <Button
               type="button"
+              variant="primary"
+              size="md"
               onClick={scrollToOrigin}
-              className="group inline-flex items-center justify-center gap-2 px-6 py-3.5 sm:py-3 rounded-lg bg-primary text-white text-[14px] leading-[17px] font-semibold tracking-[0.7px] shadow-md hover:bg-primary-hover hover:shadow-lg transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="group inline-flex items-center justify-center gap-2"
             >
               <span>Conhecer o Projeto</span>
               <ArrowDown className="size-4 transition-transform group-hover:translate-y-0.5" />
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="md"
               onClick={() => navigate("/register")}
-              className="inline-flex items-center justify-center px-6 py-3.5 sm:py-3 rounded-lg bg-white text-[#000A1E] text-[14px] leading-[17px] font-semibold tracking-[0.7px] shadow-sm hover:bg-[#F2F4F6] hover:shadow-md transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               Fazer Cadastro para Voluntariar
-            </button>
+            </Button>
           </div>
         </div>
       </section>

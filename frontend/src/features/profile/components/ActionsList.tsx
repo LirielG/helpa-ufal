@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { Button } from "@/components/Button";
 import { useNavigate, useSearchParams } from "react-router";
 import type { UserActivity, UserActivityList } from "../types";
 import { EnrolledCard } from "./cards/EnrolledCard";
@@ -153,13 +154,14 @@ export function ActionsList({ list }: ActionsListProps = {}) {
             {error}
           </p>
 
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={reloadActivities}
-            className="px-4 py-2 rounded-lg bg-[#1B75BB] text-white text-sm font-medium hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B75BB] transition-colors cursor-pointer"
           >
             Tentar novamente
-          </button>
+          </Button>
         </div>
       )}
 
