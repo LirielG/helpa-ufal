@@ -1,6 +1,5 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "react-toastify";
-import { ClipboardCheck } from "lucide-react";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { ACTIVITY_REMOVED_MESSAGE } from "@/services/apiError";
@@ -74,15 +73,6 @@ export function AttendanceModal({
     setErrorMessage(null);
   };
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !inFlight.current) onClose();
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
-
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (inFlight.current || choice === null) return;
@@ -144,39 +134,22 @@ export function AttendanceModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
-      <button
-        type="button"
-        aria-label="Fechar modal"
-        className="absolute inset-0 bg-black/40 cursor-pointer"
-        onClick={isSubmitting ? undefined : onClose}
-      />
-
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
+    <Modal onClose={onClose} closeDisabled={isSubmitting} labelledBy={titleId}>
+      <ModalHeader
+        titleId={titleId}
+        title="Homologar presença"
+        onClose={onClose}
+        closeDisabled={isSubmitting}
       >
-        <form
-          noValidate
-          onSubmit={handleSubmit}
-          className="px-8 py-8 flex flex-col gap-5"
-        >
-          <div className="flex flex-col items-center gap-3 text-center">
-            <div className="size-14 rounded-full bg-blue-100 flex items-center justify-center">
-              <ClipboardCheck className="size-7 text-[#072C59]" />
-            </div>
-            <div>
-              <h2 id={titleId} className="text-xl font-bold text-gray-900">
-                Homologar presença
-              </h2>
-              <p className="text-sm text-gray-500 mt-1">
-                {enrollment.user.fullName}
-              </p>
-            </div>
-          </div>
+        <p className="mt-1 text-sm text-gray-600">{enrollment.user.fullName}</p>
+      </ModalHeader>
 
+      <form
+        noValidate
+        onSubmit={handleSubmit}
+        className="min-h-0 flex-1 flex flex-col"
+      >
+        <ModalBody className="px-5 py-6 md:px-8 flex flex-col gap-5">
           <fieldset className="space-y-2" disabled={isSubmitting}>
             <legend className="text-sm font-medium text-gray-900 mb-2">
               Participação
@@ -234,32 +207,32 @@ export function AttendanceModal({
               {errorMessage}
             </div>
           )}
+        </ModalBody>
 
-          <div className="flex gap-4 w-full">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              rounded
-              className="flex-1"
-              disabled={isSubmitting}
-              onClick={onClose}
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              rounded
-              className="flex-1"
-              disabled={isSubmitting || choice === null}
-            >
-              {isSubmitting ? "Salvando..." : "Salvar"}
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="shrink-0 flex gap-3 px-5 py-4 border-t border-gray-100 md:px-8">
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            rounded
+            className="flex-1"
+            disabled={isSubmitting}
+            onClick={onClose}
+          >
+            Cancelar
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            size="md"
+            rounded
+            className="flex-1"
+            disabled={isSubmitting || choice === null}
+          >
+            {isSubmitting ? "Salvando..." : "Salvar"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

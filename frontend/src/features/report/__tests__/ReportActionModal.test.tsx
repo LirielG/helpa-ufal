@@ -280,6 +280,24 @@ describe("ReportActionModal", () => {
       await screen.findByText("Denúncia registrada");
       expect(bodies).toHaveLength(1);
     });
+
+    it("cannot be closed while the report is being sent", async () => {
+      captureReports(async (body) => {
+        await delay(50);
+        return reportCreated(body);
+      });
+      const { user } = await renderModal();
+
+      await user.click(screen.getByRole("radio", { name: "Ação duplicada" }));
+      await user.click(submitButton());
+
+      expect(screen.getByRole("button", { name: "Cancelar" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Fechar" })).toBeDisabled();
+      await user.keyboard("{Escape}");
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+      await screen.findByText("Denúncia registrada");
+    });
   });
 
   describe("errors", () => {

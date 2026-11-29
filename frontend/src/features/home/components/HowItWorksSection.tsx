@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { Button } from "@/components/Button";
 import { CheckCircle2, AlertCircle } from "lucide-react";
 import mockupHelpa from "../../../assets/mockup-helpa.png";
 import mockupSigaa from "../../../assets/mockup-sigaa.png";
@@ -331,13 +332,15 @@ export function HowItWorksSection({
           <h2 className="text-2xl sm:text-3xl font-bold text-[#002147] max-w-xl">
             Pronto para transformar sua jornada na universidade?
           </h2>
-          <button
+          <Button
             type="button"
+            variant="primary"
+            size="md"
             onClick={onExploreActions}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 sm:px-8 py-3.5 sm:py-4 rounded-xl bg-primary text-white font-semibold shadow-md hover:bg-primary-hover hover:shadow-lg transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+            className="w-full sm:w-auto"
           >
-            <span>Ir para o Feed de Ações</span>
-          </button>
+            Ir para o Feed de Ações
+          </Button>
         </div>
       </section>
     </div>

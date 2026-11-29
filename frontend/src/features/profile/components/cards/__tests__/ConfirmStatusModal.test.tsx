@@ -20,7 +20,7 @@ describe("ConfirmStatusModal", () => {
       for (const button of within(screen.getByRole("dialog")).getAllByRole(
         "button",
       )) {
-        expect(button).toHaveClass("px-3", "py-2", "text-sm", "rounded-lg");
+        expect(button).toHaveClass("px-4", "py-3", "text-base", "rounded-lg");
       }
     },
   );
@@ -128,5 +128,27 @@ describe("ConfirmStatusModal", () => {
     );
 
     expect(screen.getByText("1 hora")).toBeInTheDocument();
+  });
+
+  it("closes on Escape and on the overlay, except while saving", async () => {
+    const onCancel = vi.fn();
+    const props = {
+      activity: makeManagedActivity(),
+      pendingStatus: "COMPLETED" as const,
+      onConfirm: vi.fn(),
+      onCancel,
+    };
+    const { user, rerender } = render(
+      <ConfirmStatusModal {...props} isLoading={false} />,
+    );
+
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Fechar modal" }));
+    expect(onCancel).toHaveBeenCalledTimes(2);
+
+    rerender(<ConfirmStatusModal {...props} isLoading />);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Fechar modal" }));
+    expect(onCancel).toHaveBeenCalledTimes(2);
   });
 });

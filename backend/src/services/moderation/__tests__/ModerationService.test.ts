@@ -167,7 +167,7 @@ describe("ModerationService.listReportedActivities", () => {
       page: { items: [item], total: 1 },
     });
 
-    const response = await service.listReportedActivities(query);
+    const response = await service.listReportedActivities(query, MANAGER_ID);
 
     expect(moderationRepository.listReportedActivities).toHaveBeenCalledTimes(
       1,
@@ -187,7 +187,7 @@ describe("ModerationService.listReportedActivities", () => {
   it("returns an empty page with totalPages 1 when nothing matches", async () => {
     const { service } = setup({ page: { items: [], total: 0 } });
 
-    const response = await service.listReportedActivities(query);
+    const response = await service.listReportedActivities(query, MANAGER_ID);
 
     expect(response).toEqual({
       items: [],
@@ -201,11 +201,10 @@ describe("ModerationService.listReportedActivities", () => {
   it("computes totalPages from total rather than the current page length", async () => {
     const { service } = setup({ page: { items: [], total: 41 } });
 
-    const response = await service.listReportedActivities({
-      status: "decided",
-      page: 5,
-      limit: 10,
-    });
+    const response = await service.listReportedActivities(
+      { status: "decided", page: 5, limit: 10 },
+      MANAGER_ID,
+    );
 
     expect(response).toMatchObject({
       total: 41,
@@ -213,6 +212,32 @@ describe("ModerationService.listReportedActivities", () => {
       limit: 10,
       totalPages: 5,
     });
+  });
+
+  it("shows the activity's author only the category of each report", async () => {
+    const item = aReportedActivity({ decisions: [aDecision()] });
+    const { service } = setup({ page: { items: [item], total: 1 } });
+
+    const response = await service.listReportedActivities(query, AUTHOR_ID);
+
+    const anonymous = {
+      id: REPORT_ID,
+      category: "SPAM",
+      description: null,
+      createdAt: null,
+      reporter: null,
+    };
+    expect(response.items[0]?.openReports).toEqual([anonymous]);
+    expect(response.items[0]?.decisions[0]?.reports).toEqual([anonymous]);
+  });
+
+  it("shows another manager who reported the activity and what they wrote", async () => {
+    const item = aReportedActivity({ decisions: [aDecision()] });
+    const { service } = setup({ page: { items: [item], total: 1 } });
+
+    const response = await service.listReportedActivities(query, MANAGER_ID);
+
+    expect(response.items[0]).toEqual(item);
   });
 });
 

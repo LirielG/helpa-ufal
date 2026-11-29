@@ -14,3 +14,10 @@ export { Footer } from "./Footer";
 export { Layout } from "./Layout";
 export { DatePicker } from "./DatePicker";
 export { TimeInput } from "./TimeInput";
+export {
+  Modal,
+  ModalHeader,
+  ModalBody,
+  ModalConfirmation,
+  ModalNotice,
+} from "./Modal";

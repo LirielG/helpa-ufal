@@ -316,13 +316,15 @@ export function ManagedCard({
           >
             <span>{errorState.message}</span>
             {errorState.canRetry && (
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={handleRetry}
-                className="px-3 py-1 bg-red-600 text-white text-xs font-medium rounded-lg hover:bg-red-700 transition-colors shrink-0"
+                className="shrink-0"
               >
                 Tentar novamente
-              </button>
+              </Button>
             )}
           </div>
         )}
