@@ -235,6 +235,118 @@ describe("ModerationPage", () => {
     });
   });
 
+  describe("long report lists", () => {
+    function manyReports(count: number, title = "Muito denunciada") {
+      return makeReportedActivity({
+        activity: { title },
+        openReports: Array.from({ length: count }, (_, index) =>
+          makeModerationReport({
+            id: `many-${index + 1}`,
+            description: `Denúncia ${index + 1}`,
+          }),
+        ),
+      });
+    }
+
+    function openList() {
+      return within(cardFor("Muito denunciada")).getByRole("list", {
+        name: "Denúncias abertas",
+      });
+    }
+
+    it("shows the first five open reports and reveals five more at a time", async () => {
+      signIn({ isManager: true });
+      serveQueue([manyReports(12)]);
+
+      const { user } = renderModerationPage();
+      await screen.findByRole("link", { name: "Muito denunciada" });
+
+      expect(within(openList()).getAllByRole("listitem")).toHaveLength(5);
+      expect(screen.getByText("5 de 12 denúncias abertas")).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Mostrar mais 5" }));
+
+      expect(within(openList()).getAllByRole("listitem")).toHaveLength(10);
+      expect(screen.getByText("Denúncia 6").closest("li")).toHaveFocus();
+
+      await user.click(screen.getByRole("button", { name: "Mostrar mais 2" }));
+
+      expect(within(openList()).getAllByRole("listitem")).toHaveLength(12);
+      expect(
+        screen.queryByRole("button", { name: /Mostrar/ }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("reveals every report at once with 'Mostrar todas'", async () => {
+      signIn({ isManager: true });
+      serveQueue([manyReports(40)]);
+
+      const { user } = renderModerationPage();
+      await screen.findByRole("link", { name: "Muito denunciada" });
+      await user.click(screen.getByRole("button", { name: "Mostrar todas" }));
+
+      expect(within(openList()).getAllByRole("listitem")).toHaveLength(40);
+      expect(screen.getByText("Denúncia 6").closest("li")).toHaveFocus();
+    });
+
+    it("shows no expand buttons for five reports or fewer", async () => {
+      signIn({ isManager: true });
+      serveQueue([manyReports(5)]);
+
+      renderModerationPage();
+      await screen.findByRole("link", { name: "Muito denunciada" });
+
+      expect(within(openList()).getAllByRole("listitem")).toHaveLength(5);
+      expect(
+        screen.queryByRole("button", { name: /Mostrar/ }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("places the decision buttons above the report list", async () => {
+      signIn({ isManager: true });
+      serveQueue([manyReports(12)]);
+
+      renderModerationPage();
+      await screen.findByRole("link", { name: "Muito denunciada" });
+
+      const keep = within(cardFor("Muito denunciada")).getByRole("button", {
+        name: "Manter ação",
+      });
+      expect(
+        keep.compareDocumentPosition(openList()) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it("limits the reports closed by a past decision the same way", async () => {
+      signIn({ isManager: true });
+      serveQueue([
+        makeReportedActivity({
+          activity: { title: "Com histórico" },
+          decisions: [
+            makeModerationDecision({
+              reports: Array.from({ length: 8 }, (_, index) =>
+                makeModerationReport({ id: `closed-${index + 1}` }),
+              ),
+            }),
+          ],
+        }),
+      ]);
+
+      const { user } = renderModerationPage();
+      await user.click(await screen.findByText("Decisões anteriores (1)"));
+
+      const closed = screen.getByRole("list", {
+        name: "Denúncias encerradas por esta decisão",
+      });
+      expect(within(closed).getAllByRole("listitem")).toHaveLength(5);
+
+      await user.click(screen.getByRole("button", { name: "Mostrar mais 3" }));
+
+      expect(within(closed).getAllByRole("listitem")).toHaveLength(8);
+    });
+  });
+
   describe("tabs", () => {
     it("fetches status=decided on 'Decididas' and shows the removal badge without decision buttons", async () => {
       signIn({ isManager: true });

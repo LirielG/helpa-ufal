@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/Button";
 import { ACTION_STATUS_LABELS } from "@/features/dashboard/constants";
@@ -29,12 +29,26 @@ function countLabel(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
-function ReportEntry({ report }: { report: ModerationReport }) {
+// Activities can pile up dozens of reports; showing them all at once pushes
+// the rest of the queue far down the page.
+const REPORTS_STEP = 5;
+
+function ReportEntry({
+  report,
+  entryRef,
+}: {
+  report: ModerationReport;
+  entryRef?: (node: HTMLLIElement | null) => void;
+}) {
   const hasDescription =
     report.description !== null && report.description.trim().length > 0;
 
   return (
-    <li className="rounded-lg bg-gray-50 px-4 py-3 text-sm space-y-1">
+    <li
+      ref={entryRef}
+      tabIndex={-1}
+      className="rounded-lg bg-gray-50 px-4 py-3 text-sm space-y-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B75BB]"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="font-semibold text-red-700">
           {CATEGORY_LABELS[report.category] ?? report.category}
@@ -57,6 +71,77 @@ function ReportEntry({ report }: { report: ModerationReport }) {
   );
 }
 
+function ExpandableReportList({
+  reports,
+  label,
+  plural,
+}: {
+  reports: ModerationReport[];
+  label: string;
+  /** Noun for the "N de M ..." counter, e.g. "denúncias abertas". */
+  plural: string;
+}) {
+  const [visibleCount, setVisibleCount] = useState(REPORTS_STEP);
+  // Index of the first report revealed by the last click, focused as soon as
+  // it mounts so keyboard and screen reader users continue from there instead
+  // of from the top.
+  const pendingFocus = useRef<number | null>(null);
+
+  const shown = Math.min(visibleCount, reports.length);
+  const remaining = reports.length - shown;
+  const nextStep = Math.min(REPORTS_STEP, remaining);
+
+  const reveal = (count: number) => {
+    pendingFocus.current = shown;
+    setVisibleCount(count);
+  };
+
+  return (
+    <div className="space-y-2">
+      <ul aria-label={label} className="space-y-2">
+        {reports.slice(0, shown).map((report, index) => (
+          <ReportEntry
+            key={report.id}
+            report={report}
+            entryRef={(node) => {
+              if (node && pendingFocus.current === index) {
+                pendingFocus.current = null;
+                node.focus();
+              }
+            }}
+          />
+        ))}
+      </ul>
+
+      {remaining > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-xs text-gray-600 mr-auto">
+            {shown} de {reports.length} {plural}
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => reveal(shown + nextStep)}
+          >
+            Mostrar mais {nextStep}
+          </Button>
+          {remaining > REPORTS_STEP && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => reveal(reports.length)}
+            >
+              Mostrar todas
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function DecisionEntry({ decision }: { decision: ModerationDecision }) {
   return (
     <li className="rounded-lg border border-gray-200 px-4 py-3 text-sm space-y-2">
@@ -76,14 +161,11 @@ function DecisionEntry({ decision }: { decision: ModerationDecision }) {
       <p className="text-gray-700 break-words leading-relaxed">
         {decision.justification}
       </p>
-      <ul
-        aria-label="Denúncias encerradas por esta decisão"
-        className="space-y-2"
-      >
-        {decision.reports.map((report) => (
-          <ReportEntry key={report.id} report={report} />
-        ))}
-      </ul>
+      <ExpandableReportList
+        reports={decision.reports}
+        label="Denúncias encerradas por esta decisão"
+        plural="denúncias encerradas"
+      />
     </li>
   );
 }
@@ -175,38 +257,8 @@ export function ReportedActivityList({
                 )}
               </div>
 
-              {openReports.length > 0 && (
-                <section aria-label="Denúncias abertas" className="space-y-2">
-                  <h3 className="text-sm font-semibold text-gray-900">
-                    {countLabel(
-                      openReports.length,
-                      "denúncia aberta",
-                      "denúncias abertas",
-                    )}
-                  </h3>
-                  <ul className="space-y-2">
-                    {openReports.map((report) => (
-                      <ReportEntry key={report.id} report={report} />
-                    ))}
-                  </ul>
-                </section>
-              )}
-
-              {decisions.length > 0 && (
-                <details className="group">
-                  <summary className="cursor-pointer text-sm font-semibold text-gray-800 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B75BB]">
-                    Decisões anteriores ({decisions.length})
-                  </summary>
-                  <ul className="mt-3 space-y-3">
-                    {decisions.map((decision) => (
-                      <DecisionEntry key={decision.id} decision={decision} />
-                    ))}
-                  </ul>
-                </details>
-              )}
-
               {onDecide && openReports.length > 0 && (
-                <div className="flex flex-col gap-2 pt-3 border-t border-gray-100 sm:flex-row sm:items-center sm:justify-end">
+                <div className="flex flex-col gap-2 pb-3 border-b border-gray-100 sm:flex-row sm:items-center sm:justify-end">
                   {notice && (
                     <p
                       id={noticeId}
@@ -238,6 +290,35 @@ export function ReportedActivityList({
                     </Button>
                   </div>
                 </div>
+              )}
+              {openReports.length > 0 && (
+                <section className="space-y-2">
+                  <h3 className="text-sm font-semibold text-gray-900">
+                    {countLabel(
+                      openReports.length,
+                      "denúncia aberta",
+                      "denúncias abertas",
+                    )}
+                  </h3>
+                  <ExpandableReportList
+                    reports={openReports}
+                    label="Denúncias abertas"
+                    plural="denúncias abertas"
+                  />
+                </section>
+              )}
+
+              {decisions.length > 0 && (
+                <details className="group">
+                  <summary className="cursor-pointer text-sm font-semibold text-gray-800 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B75BB]">
+                    Decisões anteriores ({decisions.length})
+                  </summary>
+                  <ul className="mt-3 space-y-3">
+                    {decisions.map((decision) => (
+                      <DecisionEntry key={decision.id} decision={decision} />
+                    ))}
+                  </ul>
+                </details>
               )}
             </article>
           </li>
