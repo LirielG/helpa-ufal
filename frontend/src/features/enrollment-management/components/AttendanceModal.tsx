@@ -3,6 +3,7 @@ import { toast } from "react-toastify";
 import { ClipboardCheck } from "lucide-react";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
+import { ACTIVITY_REMOVED_MESSAGE } from "@/services/apiError";
 import type {
   ConfirmAttendanceRequest,
   Enrollment,
@@ -22,6 +23,8 @@ interface AttendanceModalProps {
   onSaved: (updated: Enrollment) => void;
   /** The list no longer matches the server; `message` says why. */
   onStale: (message: string) => void;
+  /** The activity was removed by moderation: the page has to show that instead. */
+  onRemoved: () => void;
 }
 
 function initialChoice(enrollment: Enrollment): Choice | null {
@@ -40,6 +43,7 @@ export function AttendanceModal({
   onClose,
   onSaved,
   onStale,
+  onRemoved,
 }: AttendanceModalProps) {
   const titleId = useId();
   const [choice, setChoice] = useState<Choice | null>(() =>
@@ -111,6 +115,10 @@ export function AttendanceModal({
 
       switch (resolution.kind) {
         case "sessionExpired":
+          break;
+        case "removed":
+          toast.error(ACTIVITY_REMOVED_MESSAGE);
+          onRemoved();
           break;
         case "stale":
           onStale(resolution.text);
