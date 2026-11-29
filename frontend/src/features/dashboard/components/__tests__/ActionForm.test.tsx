@@ -873,6 +873,82 @@ describe("ActionRegister", () => {
     );
   });
 
+  describe("switching the format", () => {
+    it.each(["IN_PERSON", "HYBRID"])(
+      "creates an online action after %s was chosen, without the address",
+      async (previousFormat) => {
+        const onCreate = spyOnCreate();
+        const { user } = render(
+          <ActionRegister
+            isOpen={true}
+            onClose={vi.fn()}
+            onSuccess={vi.fn()}
+          />,
+        );
+
+        await fillStep1(user);
+        await user.selectOptions(
+          screen.getByLabelText("Formato da ação"),
+          previousFormat,
+        );
+        expect(screen.getByLabelText("Logradouro")).toBeInTheDocument();
+
+        await fillStep2(user);
+        await user.click(screen.getByRole("button", { name: /Criar ação/i }));
+
+        await waitFor(() =>
+          expect(onCreate).toHaveBeenCalledWith(
+            expect.objectContaining({ format: "ONLINE" }),
+          ),
+        );
+        expect(onCreate.mock.calls[0][0]).not.toHaveProperty("address");
+      },
+    );
+
+    it("keeps a partial address when going back to in-person and still requires the rest", async () => {
+      const onCreate = spyOnCreate();
+      const { user } = render(
+        <ActionRegister isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />,
+      );
+
+      await fillStep1(user);
+      await fillStep2(user);
+      await user.selectOptions(
+        screen.getByLabelText("Formato da ação"),
+        "IN_PERSON",
+      );
+      await user.type(screen.getByLabelText("Logradouro"), "Rua Dois, 100");
+      await user.type(screen.getByLabelText("Bairro"), "Centro");
+
+      await user.selectOptions(
+        screen.getByLabelText("Formato da ação"),
+        "ONLINE",
+      );
+      expect(screen.queryByLabelText("Logradouro")).not.toBeInTheDocument();
+      await user.selectOptions(
+        screen.getByLabelText("Formato da ação"),
+        "IN_PERSON",
+      );
+
+      expect(screen.getByLabelText("Logradouro")).toHaveValue("Rua Dois, 100");
+      expect(screen.getByLabelText("Bairro")).toHaveValue("Centro");
+
+      await user.click(screen.getByRole("button", { name: /Criar ação/i }));
+
+      expect(
+        await screen.findByText("O CEP deve ter 8 dígitos."),
+      ).toBeInTheDocument();
+      expect(screen.getByText("Informe a cidade.")).toBeInTheDocument();
+      expect(
+        screen.getByText("Informe uma UF válida (ex.: AL)."),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText("Informe o logradouro."),
+      ).not.toBeInTheDocument();
+      expect(onCreate).not.toHaveBeenCalled();
+    });
+  });
+
   describe("workload duration validation", () => {
     it("blocks workload above the action duration and shows the hour limit", async () => {
       const onCreate = spyOnCreate();

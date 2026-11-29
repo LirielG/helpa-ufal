@@ -96,7 +96,19 @@ const baseSchema = z.object({
     .string()
     .optional()
     .transform((url) => (url === undefined ? url : normalizeActionUrl(url))),
-  address: addressSchema.optional(),
+  // Left unconstrained here: the address stays in the form state after the
+  // format moves to online, so it is only validated against `addressSchema`
+  // below when the format needs it.
+  address: z
+    .object({
+      addressLine: z.string(),
+      district: z.string(),
+      zipCode: z.string(),
+      city: z.string(),
+      state: z.string(),
+    })
+    .partial()
+    .optional(),
 });
 
 const formSchema = baseSchema
@@ -127,34 +139,25 @@ const formSchema = baseSchema
       isValidActionUrl(d.url),
     { message: ACTION_URL_INVALID_MESSAGE, path: ["url"] },
   )
-  .refine(
-    (d) =>
-      (d.format !== "IN_PERSON" && d.format !== "HYBRID") ||
-      !!d.address?.addressLine,
-    { message: "Informe o logradouro.", path: ["address.addressLine"] },
-  )
-  .refine(
-    (d) =>
-      (d.format !== "IN_PERSON" && d.format !== "HYBRID") ||
-      !!d.address?.district,
-    { message: "Informe o bairro.", path: ["address.district"] },
-  )
-  .refine(
-    (d) =>
-      (d.format !== "IN_PERSON" && d.format !== "HYBRID") ||
-      !!d.address?.zipCode,
-    { message: "O CEP deve ter 8 dígitos.", path: ["address.zipCode"] },
-  )
-  .refine(
-    (d) =>
-      (d.format !== "IN_PERSON" && d.format !== "HYBRID") || !!d.address?.city,
-    { message: "Informe a cidade.", path: ["address.city"] },
-  )
-  .refine(
-    (d) =>
-      (d.format !== "IN_PERSON" && d.format !== "HYBRID") || !!d.address?.state,
-    { message: "Informe uma UF válida (ex.: AL).", path: ["address.state"] },
-  );
+  .superRefine((d, ctx) => {
+    if (d.format !== "IN_PERSON" && d.format !== "HYBRID") return;
+
+    const result = addressSchema.safeParse({
+      addressLine: d.address?.addressLine ?? "",
+      district: d.address?.district ?? "",
+      zipCode: d.address?.zipCode ?? "",
+      city: d.address?.city ?? "",
+      state: d.address?.state ?? "",
+    });
+
+    for (const issue of result.error?.issues ?? []) {
+      ctx.addIssue({
+        code: "custom",
+        message: issue.message,
+        path: ["address", ...issue.path],
+      });
+    }
+  });
 
 type FormValues = z.input<typeof formSchema>;
 
@@ -297,6 +300,13 @@ export function ActionRegister({
       setGeneralError(null);
 
       try {
+        // The resolver has already checked the address for these formats; the
+        // parse only narrows the loose form type to complete fields.
+        const address =
+          data.format === "IN_PERSON" || data.format === "HYBRID"
+            ? addressSchema.parse(data.address)
+            : undefined;
+
         const payload: CreateActivityPayload = {
           title: data.title,
           description: data.description,
@@ -311,14 +321,14 @@ export function ActionRegister({
           workloadHours: data.workloadHours as number,
           format: data.format as ActivityFormat,
           ...(needsUrl && data.url ? { url: data.url } : {}),
-          ...(needsAddress && data.address
+          ...(address
             ? {
                 address: {
-                  addressLine: data.address.addressLine,
-                  district: data.address.district,
-                  zipCode: data.address.zipCode.replace(/\D/g, ""),
-                  city: data.address.city,
-                  state: data.address.state.toUpperCase(),
+                  addressLine: address.addressLine,
+                  district: address.district,
+                  zipCode: address.zipCode.replace(/\D/g, ""),
+                  city: address.city,
+                  state: address.state.toUpperCase(),
                 },
               }
             : {}),
