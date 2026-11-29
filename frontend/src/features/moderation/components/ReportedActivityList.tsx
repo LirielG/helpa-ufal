@@ -53,14 +53,14 @@ function ReportEntry({
     <li
       ref={entryRef}
       tabIndex={-1}
-      className="rounded-lg bg-gray-50 px-4 py-3 text-sm space-y-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B75BB]"
+      className="rounded-lg border border-gray-300 bg-gray-100 px-4 py-3 text-sm space-y-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B75BB]"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="font-semibold text-red-700">
           {CATEGORY_LABELS[report.category] ?? report.category}
         </span>
         {!categoryOnly && report.createdAt && (
-          <span className="text-xs text-gray-500">
+          <span className="text-xs text-gray-600">
             {formatDate(report.createdAt)}
           </span>
         )}
@@ -71,7 +71,7 @@ function ReportEntry({
             {hasDescription ? (
               report.description
             ) : (
-              <span className="italic text-gray-500">Sem descrição</span>
+              <span className="italic text-gray-600">Sem descrição</span>
             )}
           </p>
           <p className="text-xs text-gray-600">
