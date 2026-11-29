@@ -14,6 +14,7 @@ import {
   signIn,
   waitFor,
   within,
+  expectLoadingSkeleton,
 } from "@/test";
 import type {
   CreateModerationDecisionRequest,
@@ -242,9 +243,7 @@ describe("ModerationPage", () => {
 
       renderModerationPage();
 
-      expect(screen.getByRole("status")).toHaveTextContent(
-        "Carregando ações denunciadas…",
-      );
+      expectLoadingSkeleton("Carregando ações denunciadas…");
       expect(
         await screen.findByText("Nenhuma ação com denúncias abertas."),
       ).toBeInTheDocument();

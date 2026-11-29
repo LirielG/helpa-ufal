@@ -16,6 +16,8 @@ import { EmptyActionsList } from "./EmptyActionsList";
 import { Pagination } from "../../../components/Pagination";
 import { PageTitle } from "../../../components/PageTitle";
 import { CompletedCertificatesNotice } from "./CompletedCertificatesNotice";
+import { LoadingStatus } from "@/components/LoadingStatus";
+import { Skeleton } from "@/components/Skeleton";
 
 interface ActionsListProps {
   /**
@@ -142,91 +144,119 @@ export function ActionsList({ list }: ActionsListProps = {}) {
         {ACTIVITY_LIST_TITLES[activeSubTab]}
       </h1>
 
-      {isLoading && (
-        <p className="text-gray-500 text-center py-8">
-          Carregando atividades...
-        </p>
-      )}
+      <LoadingStatus isLoading={isLoading} message="Carregando atividades..." />
 
-      {!isLoading && error && (
-        <div className="text-center py-8 space-y-4">
-          <p role="alert" className="text-red-600">
-            {error}
-          </p>
+      <div aria-busy={isLoading} className="space-y-6">
+        {isLoading && <ActionsListSkeleton managed={isManaged} />}
 
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={reloadActivities}
-          >
-            Tentar novamente
-          </Button>
-        </div>
-      )}
+        {!isLoading && error && (
+          <div className="text-center py-8 space-y-4">
+            <p role="alert" className="text-red-600">
+              {error}
+            </p>
 
-      {!isLoading && !error && (
-        <>
-          {activities.length === 0 ? (
-            <EmptyActionsList
-              subTab={activeSubTab}
-              onNavigate={(route) => navigate(route)}
-              onOpenRegisterModal={openRegisterModal}
-            />
-          ) : (
-            <div
-              className={
-                isManaged
-                  ? "flex flex-col gap-4"
-                  : "grid grid-cols-1 md:grid-cols-2 gap-4"
-              }
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={reloadActivities}
             >
-              {activities.map((activity) => {
-                if (
-                  activeSubTab === "completed" ||
-                  activeSubTab === "certified"
-                ) {
+              Tentar novamente
+            </Button>
+          </div>
+        )}
+
+        {!isLoading && !error && (
+          <>
+            {activities.length === 0 ? (
+              <EmptyActionsList
+                subTab={activeSubTab}
+                onNavigate={(route) => navigate(route)}
+                onOpenRegisterModal={openRegisterModal}
+              />
+            ) : (
+              <div
+                className={
+                  isManaged
+                    ? "flex flex-col gap-4"
+                    : "grid grid-cols-1 md:grid-cols-2 gap-4"
+                }
+              >
+                {activities.map((activity) => {
+                  if (
+                    activeSubTab === "completed" ||
+                    activeSubTab === "certified"
+                  ) {
+                    return (
+                      <CompletedCard
+                        key={activity.action.id}
+                        activity={activity}
+                      />
+                    );
+                  }
+
+                  if (activeSubTab === "managed") {
+                    return (
+                      <ManagedCard
+                        key={activity.action.id}
+                        activity={activity}
+                        onEdit={handleEdit}
+                        onManageEnrollments={handleManageEnrollments}
+                        onDelete={reloadActivities}
+                        onActivityRemoved={reloadActivities}
+                      />
+                    );
+                  }
+
                   return (
-                    <CompletedCard
+                    <EnrolledCard
                       key={activity.action.id}
                       activity={activity}
+                      onCancelled={reloadActivities}
                     />
                   );
-                }
+                })}
+              </div>
+            )}
 
-                if (activeSubTab === "managed") {
-                  return (
-                    <ManagedCard
-                      key={activity.action.id}
-                      activity={activity}
-                      onEdit={handleEdit}
-                      onManageEnrollments={handleManageEnrollments}
-                      onDelete={reloadActivities}
-                      onActivityRemoved={reloadActivities}
-                    />
-                  );
-                }
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              onPageChange={selectPage}
+            />
 
-                return (
-                  <EnrolledCard
-                    key={activity.action.id}
-                    activity={activity}
-                    onCancelled={reloadActivities}
-                  />
-                );
-              })}
-            </div>
-          )}
+            {activeSubTab === "completed" && <CompletedCertificatesNotice />}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
 
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            onPageChange={selectPage}
-          />
-
-          {activeSubTab === "completed" && <CompletedCertificatesNotice />}
-        </>
-      )}
+/** Same columns and card frame as the list it stands in for. */
+function ActionsListSkeleton({ managed }: { managed: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={
+        managed
+          ? "flex flex-col gap-4"
+          : "grid grid-cols-1 md:grid-cols-2 gap-4"
+      }
+    >
+      {Array.from({ length: 4 }, (_, index) => (
+        <div
+          key={index}
+          className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden flex flex-col"
+        >
+          <Skeleton radius="none" className="h-48 w-full" />
+          <div className="p-5 flex flex-col gap-3">
+            <Skeleton className="h-5 w-3/4" />
+            <Skeleton className="h-4 w-1/2" />
+            <Skeleton className="h-4 w-2/3" />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

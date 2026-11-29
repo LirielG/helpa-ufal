@@ -13,6 +13,7 @@ import {
   userEvent,
   waitFor,
   within,
+  queryLoadingStatus,
 } from "@/test";
 import { useAuthStore } from "@/stores/authStore";
 import { AppRoutes } from "../AppRoutes";
@@ -59,9 +60,9 @@ describe("AppRoutes", () => {
       render(<AppRoutes />, { route: "/profile" });
 
       expect(await screen.findByLabelText("Usuário")).toBeInTheDocument();
-      // Profile paints "Carregando..." on mount, so its absence proves the
+      // Profile announces "Carregando..." on mount, so its absence proves the
       // screen never mounted, rather than merely not having finished loading.
-      expect(screen.queryByText("Carregando...")).toBeNull();
+      expect(queryLoadingStatus("Carregando...")).toBeNull();
     });
 
     it("sends a guest from /my-activities to the login screen", async () => {
@@ -74,7 +75,7 @@ describe("AppRoutes", () => {
       render(<AppRoutes />, { route: "/activity/1/edit" });
 
       expect(await screen.findByLabelText("Usuário")).toBeInTheDocument();
-      expect(screen.queryByText("Carregando...")).toBeNull();
+      expect(queryLoadingStatus("Carregando...")).toBeNull();
     });
 
     it("sends a guest from /moderation to the login screen without rendering moderation", async () => {
@@ -344,7 +345,7 @@ describe("AppRoutes", () => {
       expect(
         await screen.findByText("Certificado autêntico"),
       ).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Entrar" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Entrar" })).toBeVisible();
       expect(screen.queryByRole("button", { name: /perfil/i })).toBeNull();
     });
 
@@ -436,7 +437,7 @@ describe("AppRoutes", () => {
 
     // Someone who once signed in on this browser scans a certificate's QR code
     // after the cookie expired: the session check fails, but they came to see
-    // the result, not the login screen.
+    // the result, not the login screen. The header falls back to the visitor's.
     it("shows the result when the restored session turns out to be expired", async () => {
       server.use(
         http.get(
@@ -452,7 +453,10 @@ describe("AppRoutes", () => {
         await screen.findByText("Certificado autêntico"),
       ).toBeInTheDocument();
       await waitFor(() => expect(useAuthStore.getState().user).toBeNull());
-      expect(screen.queryByRole("button", { name: "Entrar" })).toBeNull();
+      expect(
+        screen.getByRole("heading", { name: "Validar certificado" }),
+      ).toBeVisible();
+      expect(screen.getByRole("button", { name: "Entrar" })).toBeVisible();
     });
   });
 

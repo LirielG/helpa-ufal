@@ -10,6 +10,7 @@ import {
   screen,
   server,
   waitFor,
+  queryLoadingStatus,
 } from "@/test";
 import { useAuthStore } from "@/stores/authStore";
 import type { UserProfile, User } from "@/types";
@@ -87,8 +88,16 @@ function queryLoginForm() {
   return screen.queryByRole("button", { name: "Entrar" });
 }
 
+// Screens keep their own loading status mounted once loaded, so the session
+// loader is told apart by its message.
 function querySessionLoader() {
-  return screen.queryByRole("status");
+  return (
+    screen
+      .queryAllByRole("status")
+      .find((status) =>
+        status.textContent?.includes("Verificando sessão..."),
+      ) ?? null
+  );
 }
 
 describe("session verification on load", () => {
@@ -142,9 +151,9 @@ describe("session verification on load", () => {
     render(<AppRoutes />, { route: "/profile" });
 
     expect(await screen.findByLabelText("Usuário")).toBeVisible();
-    // Profile paints "Carregando..." on mount and "Dados Pessoais" once loaded:
+    // Profile announces "Carregando..." on mount and "Dados Pessoais" once loaded:
     // neither means the screen never mounted.
-    expect(screen.queryByText("Carregando...")).toBeNull();
+    expect(queryLoadingStatus("Carregando...")).toBeNull();
     expect(screen.queryByText("Dados Pessoais")).toBeNull();
   });
 
@@ -157,7 +166,7 @@ describe("session verification on load", () => {
 
     expect(querySessionLoader()).toHaveTextContent("Verificando sessão...");
     expect(queryLoginForm()).toBeNull();
-    expect(screen.queryByText("Carregando...")).toBeNull();
+    expect(queryLoadingStatus("Carregando...")).toBeNull();
     expect(screen.queryByText("Dados Pessoais")).toBeNull();
 
     check.respond(() => HttpResponse.json(meResponse(user)));

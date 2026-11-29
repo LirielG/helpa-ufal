@@ -1,3 +1,4 @@
+import { expectLoadingSkeleton, queryLoadingStatus } from "@/test";
 import { describe, expect, it } from "vitest";
 import { Route, Routes } from "react-router";
 import { render, screen, within } from "@/test/render";
@@ -118,7 +119,7 @@ describe("ActionDetail information", () => {
 
     renderDetail();
 
-    expect(screen.getByText("Carregando...")).toBeInTheDocument();
+    expectLoadingSkeleton("Carregando...");
     expect(
       screen.queryByRole("heading", { name: action.title }),
     ).not.toBeInTheDocument();
@@ -126,7 +127,7 @@ describe("ActionDetail information", () => {
     expect(
       await screen.findByRole("heading", { name: action.title }),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Carregando...")).not.toBeInTheDocument();
+    expect(queryLoadingStatus("Carregando...")).toBeNull();
   });
 
   it("shows a not-found message and a back link on 404", async () => {
@@ -141,7 +142,7 @@ describe("ActionDetail information", () => {
 
     expect(await screen.findByText("Ação não encontrada.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Voltar/ })).toBeInTheDocument();
-    expect(screen.queryByText("Carregando...")).not.toBeInTheDocument();
+    expect(queryLoadingStatus("Carregando...")).toBeNull();
   });
 
   it("navigates to /dashboard when clicking Voltar after opening a direct link", async () => {

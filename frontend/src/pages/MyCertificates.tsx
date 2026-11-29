@@ -1,22 +1,14 @@
 import { ActionsList } from "../features/profile/components/ActionsList";
-import bgDashboard from "../assets/bg.svg";
+import { PageBackground } from "@/components/PageBackground";
 
 export function MyCertificates() {
   return (
-    <div
-      className="w-full flex-1"
-      style={{
-        backgroundImage: `url(${bgDashboard})`,
-        backgroundPosition: "top center",
-        backgroundRepeat: "no-repeat",
-        backgroundSize: "cover",
-      }}
-    >
+    <PageBackground className="w-full flex-1">
       <div className="page-container py-8">
         <div className="bg-white rounded-2xl shadow-sm p-6">
           <ActionsList list="certified" />
         </div>
       </div>
-    </div>
+    </PageBackground>
   );
 }
