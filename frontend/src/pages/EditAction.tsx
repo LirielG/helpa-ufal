@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -421,31 +421,41 @@ function EditActionForm({ id }: { id: string | undefined }) {
     }
   };
 
+  // Every branch shares this first child, so React keeps the live region
+  // mounted from loading to loaded (or to a retry): one inserted together with
+  // its text is often not announced.
+  const withLoadingStatus = (content: ReactNode) => (
+    <>
+      <LoadingStatus isLoading={isLoadingAction} message="Carregando..." />
+      {content}
+    </>
+  );
+
   if (isLoadingAction) {
-    return <EditActionSkeleton />;
+    return withLoadingStatus(<EditActionSkeleton />);
   }
 
   if (loadError === "connection") {
-    return (
+    return withLoadingStatus(
       <div className="flex-1 flex flex-col items-center justify-center gap-4 py-20 px-4">
         <p role="alert" className="text-gray-500">
           Não foi possível carregar a ação. Verifique sua conexão e tente
           novamente.
         </p>
         <Button onClick={retryLoad}>Tentar novamente</Button>
-      </div>
+      </div>,
     );
   }
 
   if (notFound) {
-    return (
+    return withLoadingStatus(
       <div className="flex-1 flex items-center justify-center py-20">
         <p className="text-gray-500">Ação não encontrada.</p>
-      </div>
+      </div>,
     );
   }
 
-  return (
+  return withLoadingStatus(
     <>
       <PageBackground className="w-full flex-1">
         <div className="page-container py-10">
@@ -758,7 +768,7 @@ function EditActionForm({ id }: { id: string | undefined }) {
           }}
         />
       )}
-    </>
+    </>,
   );
 }
 
@@ -766,7 +776,6 @@ function EditActionForm({ id }: { id: string | undefined }) {
 function EditActionSkeleton() {
   return (
     <PageBackground className="w-full flex-1">
-      <LoadingStatus message="Carregando..." />
       <div aria-busy="true" className="page-container py-10">
         <div
           aria-hidden="true"

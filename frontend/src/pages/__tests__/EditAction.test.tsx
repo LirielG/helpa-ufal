@@ -15,6 +15,7 @@ import {
   waitFor,
   within,
   expectLoadingSkeleton,
+  queryLoadingStatus,
 } from "@/test";
 import type { Activity, ActivityDetails } from "@/services/contracts/activity";
 import type { ActionAddressPayload } from "@/features/action-edit/types";
@@ -247,6 +248,19 @@ describe("EditAction", () => {
       screen.queryByRole("button", { name: "Tentar novamente" }),
     ).not.toBeInTheDocument();
     expect(calls).toBe(2);
+  });
+
+  // A live region inserted together with its text is often not announced.
+  it("keeps the same loading status mounted from loading to the loaded form", async () => {
+    mockAction();
+    renderEditAction();
+
+    const status = queryLoadingStatus("Carregando...");
+    expect(status).not.toBeNull();
+
+    expect(await screen.findByLabelText("Título")).toBeInTheDocument();
+    expect(status).toBeInTheDocument();
+    expect(status).toBeEmptyDOMElement();
   });
 
   it("loads the action from the API into the form", async () => {
