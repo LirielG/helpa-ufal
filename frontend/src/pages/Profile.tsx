@@ -15,7 +15,7 @@ import type { UserProfile } from "../features/profile/types";
 import { useAuth } from "../hooks/useAuth";
 import { useAuthStore } from "../stores/authStore";
 import type { UpdateProfileRequest } from "../types";
-import bgDashboard from "../assets/bg.svg";
+import { PageBackground } from "@/components/PageBackground";
 import { PageTitle } from "../components/PageTitle";
 
 const PASSWORD_CHANGED_MESSAGE =
@@ -104,15 +104,7 @@ export function Profile() {
   return (
     <>
       <PageTitle title="Dados Pessoais" />
-      <div
-        className="w-full flex-1"
-        style={{
-          backgroundImage: `url(${bgDashboard})`,
-          backgroundPosition: "top center",
-          backgroundRepeat: "no-repeat",
-          backgroundSize: "cover",
-        }}
-      >
+      <PageBackground className="w-full flex-1">
         <div className="page-container py-6 md:py-8 space-y-6">
           <h1 className="flex items-center gap-3 text-2xl md:text-4xl font-bold text-[#00579A]">
             <span
@@ -153,7 +145,7 @@ export function Profile() {
             </div>
           )}
         </div>
-      </div>
+      </PageBackground>
     </>
   );
 }

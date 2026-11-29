@@ -10,7 +10,7 @@ import {
   Textarea,
   TimeInput,
 } from "../components";
-import { useDashboardShellOptions } from "../features/dashboard/components/DashboardShellContext";
+import { PageBackground } from "@/components/PageBackground";
 import {
   AddressBlock,
   ConfirmFormatModal,
@@ -419,11 +419,6 @@ function EditActionForm({ id }: { id: string | undefined }) {
     }
   };
 
-  const showsForm = !isLoadingAction && loadError !== "connection" && !notFound;
-  // Only the form has the page's own background; loading and errors keep the
-  // shell's default.
-  useDashboardShellOptions({ background: showsForm ? "#E0F6F6" : undefined });
-
   if (isLoadingAction) {
     return (
       <div className="flex-1 flex items-center justify-center py-20">
@@ -454,295 +449,297 @@ function EditActionForm({ id }: { id: string | undefined }) {
 
   return (
     <>
-      <div className="page-container py-10">
-        {generalError && (
-          <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-sm font-medium flex items-center justify-between shadow-sm">
-            <span>{generalError}</span>
-            <button
-              type="button"
-              onClick={() => setGeneralError(null)}
-              className="text-red-500 hover:text-red-700 font-bold ml-4"
-            >
-              ✕
-            </button>
-          </div>
-        )}
+      <PageBackground className="w-full flex-1">
+        <div className="page-container py-10">
+          {generalError && (
+            <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-sm font-medium flex items-center justify-between shadow-sm">
+              <span>{generalError}</span>
+              <button
+                type="button"
+                onClick={() => setGeneralError(null)}
+                className="text-red-500 hover:text-red-700 font-bold ml-4"
+              >
+                ✕
+              </button>
+            </div>
+          )}
 
-        <form
-          onSubmit={handleSubmit(onSubmit)}
-          className="bg-white rounded-2xl shadow-sm px-6 pt-6 pb-6 md:px-10 md:pt-10 md:pb-6 space-y-6"
-        >
-          {/* The prototype draws the title with no visible label. */}
-          <Input
-            aria-label="Título"
-            placeholder="Título"
-            error={errors.title?.message}
-            {...register("title")}
-          />
+          <form
+            onSubmit={handleSubmit(onSubmit)}
+            className="bg-white rounded-2xl shadow-sm px-6 pt-6 pb-6 md:px-10 md:pt-10 md:pb-6 space-y-6"
+          >
+            {/* The prototype draws the title with no visible label. */}
+            <Input
+              aria-label="Título"
+              placeholder="Título"
+              error={errors.title?.message}
+              {...register("title")}
+            />
 
-          <Textarea
-            label="Descrição"
-            placeholder="Descreva os detalhes da ação..."
-            className="min-h-[150px]"
-            error={errors.description?.message}
-            {...register("description")}
-          />
+            <Textarea
+              label="Descrição"
+              placeholder="Descreva os detalhes da ação..."
+              className="min-h-[150px]"
+              error={errors.description?.message}
+              {...register("description")}
+            />
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <fieldset>
-                  <legend className="block text-sm font-medium text-gray-700 mb-1">
-                    Horário
-                  </legend>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label
-                        htmlFor="edit-start-time"
-                        className="block text-xs text-gray-500 mb-1"
-                      >
-                        Início
-                      </label>
-                      <Controller
-                        name="startTime"
-                        control={control}
-                        render={({ field }) => (
-                          <TimeInput
-                            id="edit-start-time"
-                            aria-label="Horário de início"
-                            error={errors.startTime?.message}
-                            value={field.value ?? ""}
-                            onChange={field.onChange}
-                            ref={field.ref}
-                          />
-                        )}
-                      />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <fieldset>
+                    <legend className="block text-sm font-medium text-gray-700 mb-1">
+                      Horário
+                    </legend>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label
+                          htmlFor="edit-start-time"
+                          className="block text-xs text-gray-500 mb-1"
+                        >
+                          Início
+                        </label>
+                        <Controller
+                          name="startTime"
+                          control={control}
+                          render={({ field }) => (
+                            <TimeInput
+                              id="edit-start-time"
+                              aria-label="Horário de início"
+                              error={errors.startTime?.message}
+                              value={field.value ?? ""}
+                              onChange={field.onChange}
+                              ref={field.ref}
+                            />
+                          )}
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="edit-end-time"
+                          className="block text-xs text-gray-500 mb-1"
+                        >
+                          Fim
+                        </label>
+                        <Controller
+                          name="endTime"
+                          control={control}
+                          render={({ field }) => (
+                            <TimeInput
+                              id="edit-end-time"
+                              aria-label="Horário de encerramento"
+                              error={errors.endTime?.message}
+                              value={field.value ?? ""}
+                              onChange={field.onChange}
+                              ref={field.ref}
+                            />
+                          )}
+                        />
+                      </div>
                     </div>
-
-                    <div>
-                      <label
-                        htmlFor="edit-end-time"
-                        className="block text-xs text-gray-500 mb-1"
-                      >
-                        Fim
-                      </label>
-                      <Controller
-                        name="endTime"
-                        control={control}
-                        render={({ field }) => (
-                          <TimeInput
-                            id="edit-end-time"
-                            aria-label="Horário de encerramento"
-                            error={errors.endTime?.message}
-                            value={field.value ?? ""}
-                            onChange={field.onChange}
-                            ref={field.ref}
-                          />
-                        )}
-                      />
+                  </fieldset>
+                  <fieldset>
+                    <legend className="block text-sm font-medium text-gray-700 mb-1">
+                      Data
+                    </legend>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label
+                          htmlFor="edit-start-date"
+                          className="block text-xs text-gray-500 mb-1"
+                        >
+                          Início
+                        </label>
+                        <Controller
+                          name="startDate"
+                          control={control}
+                          render={({ field }) => (
+                            <DatePicker
+                              id="edit-start-date"
+                              aria-label="Data de início"
+                              error={errors.startDate?.message}
+                              value={field.value ?? ""}
+                              onChange={field.onChange}
+                              ref={field.ref}
+                            />
+                          )}
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="edit-end-date"
+                          className="block text-xs text-gray-500 mb-1"
+                        >
+                          Fim
+                        </label>
+                        <Controller
+                          name="endDate"
+                          control={control}
+                          render={({ field }) => (
+                            <DatePicker
+                              id="edit-end-date"
+                              aria-label="Data de encerramento"
+                              error={errors.endDate?.message}
+                              value={field.value ?? ""}
+                              onChange={field.onChange}
+                              ref={field.ref}
+                            />
+                          )}
+                        />
+                      </div>
                     </div>
-                  </div>
-                </fieldset>
-                <fieldset>
-                  <legend className="block text-sm font-medium text-gray-700 mb-1">
-                    Data
-                  </legend>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label
-                        htmlFor="edit-start-date"
-                        className="block text-xs text-gray-500 mb-1"
-                      >
-                        Início
-                      </label>
-                      <Controller
-                        name="startDate"
-                        control={control}
-                        render={({ field }) => (
-                          <DatePicker
-                            id="edit-start-date"
-                            aria-label="Data de início"
-                            error={errors.startDate?.message}
-                            value={field.value ?? ""}
-                            onChange={field.onChange}
-                            ref={field.ref}
-                          />
-                        )}
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="edit-end-date"
-                        className="block text-xs text-gray-500 mb-1"
-                      >
-                        Fim
-                      </label>
-                      <Controller
-                        name="endDate"
-                        control={control}
-                        render={({ field }) => (
-                          <DatePicker
-                            id="edit-end-date"
-                            aria-label="Data de encerramento"
-                            error={errors.endDate?.message}
-                            value={field.value ?? ""}
-                            onChange={field.onChange}
-                            ref={field.ref}
-                          />
-                        )}
-                      />
-                    </div>
-                  </div>
-                </fieldset>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <Select
-                  size="sm"
-                  label="Tipo da ação"
-                  options={ACTION_TYPE_OPTIONS}
-                  error={errors.type?.message}
-                  {...register("type")}
-                />
-                <Input
-                  size="sm"
-                  type="number"
-                  min={1}
-                  placeholder="0"
-                  label="Número de vagas"
-                  error={errors.slots?.message}
-                  {...register("slots")}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <Select
-                  size="sm"
-                  label="Formato da ação"
-                  options={ACTION_FORMAT_OPTIONS}
-                  error={errors.format?.message}
-                  {...register("format")}
-                />
-                <Input
-                  size="sm"
-                  type="number"
-                  min={1}
-                  placeholder="0"
-                  label="Carga horária"
-                  error={errors.workloadHours?.message}
-                  {...register("workloadHours")}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Input
-                    size="sm"
-                    label="Área de atuação"
-                    list="edit-area-suggestions"
-                    placeholder="Digite ou selecione"
-                    error={errors.area?.message}
-                    {...register("area")}
-                  />
-                  <datalist id="edit-area-suggestions">
-                    {areaSuggestions.map((suggestion) => (
-                      <option key={suggestion} value={suggestion} />
-                    ))}
-                  </datalist>
+                  </fieldset>
                 </div>
-                {currentFormat !== "IN_PERSON" && (
+
+                <div className="grid grid-cols-2 gap-3">
+                  <Select
+                    size="sm"
+                    label="Tipo da ação"
+                    options={ACTION_TYPE_OPTIONS}
+                    error={errors.type?.message}
+                    {...register("type")}
+                  />
                   <Input
                     size="sm"
-                    label="Link para o evento"
-                    placeholder="Ex: https://meet.google.com/abc-defg-hij"
-                    error={errors.url?.message}
-                    {...register("url", {
-                      onBlur: (e) => {
-                        // Focusing the field must not rewrite an old link.
-                        if (e.target.value === savedAction.url) return;
-                        setValue("url", normalizeActionUrl(e.target.value));
-                      },
-                    })}
+                    type="number"
+                    min={1}
+                    placeholder="0"
+                    label="Número de vagas"
+                    error={errors.slots?.message}
+                    {...register("slots")}
                   />
-                )}
-              </div>
-            </div>
+                </div>
 
-            <div className="space-y-4">
-              <div
-                className={`transition-opacity duration-200 ${
-                  currentFormat === "ONLINE"
-                    ? "opacity-40 pointer-events-none select-none"
-                    : "opacity-100"
-                }`}
-              >
-                <AddressBlock
-                  addressLineRegistration={register("address.addressLine")}
-                  districtRegistration={register("address.district")}
-                  zipCodeRegistration={register("address.zipCode")}
-                  cityRegistration={register("address.city")}
-                  stateRegistration={register("address.state")}
-                  disabled={currentFormat === "ONLINE"}
-                  errors={{
-                    addressLine: errors.address?.addressLine?.message,
-                    district: errors.address?.district?.message,
-                    zipCode: errors.address?.zipCode?.message,
-                    city: errors.address?.city?.message,
-                    state: errors.address?.state?.message,
-                  }}
+                <div className="grid grid-cols-2 gap-3">
+                  <Select
+                    size="sm"
+                    label="Formato da ação"
+                    options={ACTION_FORMAT_OPTIONS}
+                    error={errors.format?.message}
+                    {...register("format")}
+                  />
+                  <Input
+                    size="sm"
+                    type="number"
+                    min={1}
+                    placeholder="0"
+                    label="Carga horária"
+                    error={errors.workloadHours?.message}
+                    {...register("workloadHours")}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Input
+                      size="sm"
+                      label="Área de atuação"
+                      list="edit-area-suggestions"
+                      placeholder="Digite ou selecione"
+                      error={errors.area?.message}
+                      {...register("area")}
+                    />
+                    <datalist id="edit-area-suggestions">
+                      {areaSuggestions.map((suggestion) => (
+                        <option key={suggestion} value={suggestion} />
+                      ))}
+                    </datalist>
+                  </div>
+                  {currentFormat !== "IN_PERSON" && (
+                    <Input
+                      size="sm"
+                      label="Link para o evento"
+                      placeholder="Ex: https://meet.google.com/abc-defg-hij"
+                      error={errors.url?.message}
+                      {...register("url", {
+                        onBlur: (e) => {
+                          // Focusing the field must not rewrite an old link.
+                          if (e.target.value === savedAction.url) return;
+                          setValue("url", normalizeActionUrl(e.target.value));
+                        },
+                      })}
+                    />
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div
+                  className={`transition-opacity duration-200 ${
+                    currentFormat === "ONLINE"
+                      ? "opacity-40 pointer-events-none select-none"
+                      : "opacity-100"
+                  }`}
+                >
+                  <AddressBlock
+                    addressLineRegistration={register("address.addressLine")}
+                    districtRegistration={register("address.district")}
+                    zipCodeRegistration={register("address.zipCode")}
+                    cityRegistration={register("address.city")}
+                    stateRegistration={register("address.state")}
+                    disabled={currentFormat === "ONLINE"}
+                    errors={{
+                      addressLine: errors.address?.addressLine?.message,
+                      district: errors.address?.district?.message,
+                      zipCode: errors.address?.zipCode?.message,
+                      city: errors.address?.city?.message,
+                      state: errors.address?.state?.message,
+                    }}
+                  />
+                </div>
+
+                <Select
+                  size="sm"
+                  label="Campus"
+                  options={ACTION_CAMPUS_OPTIONS}
+                  error={errors.campus?.message}
+                  {...register("campus")}
                 />
               </div>
-
-              <Select
-                size="sm"
-                label="Campus"
-                options={ACTION_CAMPUS_OPTIONS}
-                error={errors.campus?.message}
-                {...register("campus")}
-              />
             </div>
-          </div>
 
-          <div className="flex justify-between gap-3 pt-4">
-            {canDelete ? (
-              <Button
-                type="button"
-                size="sm"
-                rounded
-                className="rounded-full px-6 py-2.5 font-medium text-white !bg-[#C81A17] hover:!bg-red-700 transition-colors border-none cursor-pointer"
-                onClick={() => setShowDeleteModal(true)}
-              >
-                Excluir ação
-              </Button>
-            ) : (
-              <div />
-            )}
-            <div className="flex gap-3">
-              <Button
-                type="button"
-                size="sm"
-                rounded
-                variant="secondary"
-                className="rounded-full px-8 py-2.5 font-medium"
-                onClick={() => navigate(-1)}
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                size="sm"
-                rounded
-                variant="primary"
-                className="rounded-full px-8 py-2.5 font-medium"
-                isLoading={isSubmitting || isConfirming}
-                disabled={isSubmitting || isConfirming}
-              >
-                Salvar
-              </Button>
+            <div className="flex justify-between gap-3 pt-4">
+              {canDelete ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  rounded
+                  className="rounded-full px-6 py-2.5 font-medium text-white !bg-[#C81A17] hover:!bg-red-700 transition-colors border-none cursor-pointer"
+                  onClick={() => setShowDeleteModal(true)}
+                >
+                  Excluir ação
+                </Button>
+              ) : (
+                <div />
+              )}
+              <div className="flex gap-3">
+                <Button
+                  type="button"
+                  size="sm"
+                  rounded
+                  variant="secondary"
+                  className="rounded-full px-8 py-2.5 font-medium"
+                  onClick={() => navigate(-1)}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  rounded
+                  variant="primary"
+                  className="rounded-full px-8 py-2.5 font-medium"
+                  isLoading={isSubmitting || isConfirming}
+                  disabled={isSubmitting || isConfirming}
+                >
+                  Salvar
+                </Button>
+              </div>
             </div>
-          </div>
-        </form>
-      </div>
+          </form>
+        </div>
+      </PageBackground>
       <ConfirmFormatModal
         isOpen={isConfirmModalOpen}
         isLoading={isConfirming}

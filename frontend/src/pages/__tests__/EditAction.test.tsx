@@ -271,6 +271,17 @@ describe("EditAction", () => {
     expect(screen.getByLabelText("Estado")).toHaveValue(ADDRESS.state);
   });
 
+  // Same illustrated background as the action detail, so going from one to
+  // the other does not change the page behind the form.
+  it("draws the form over the illustrated background", async () => {
+    mockAction();
+
+    renderEditAction();
+    const title = await findTitleField();
+
+    expect(title.closest('[style*="bg.svg"]')).not.toBeNull();
+  });
+
   it("shows the masked zip code and the local end date", async () => {
     // The API stores the end of the day in UTC, which in America/Maceio falls
     // on the next calendar day, so the ISO prefix is not the value to show.

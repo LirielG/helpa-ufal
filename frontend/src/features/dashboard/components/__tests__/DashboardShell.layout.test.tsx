@@ -44,7 +44,7 @@ function Page({ title, to }: { title: string; to: string }) {
 }
 
 function PageWithoutCreateAction() {
-  useDashboardShellOptions({ showCreateAction: false, background: "#E0F6F6" });
+  useDashboardShellOptions({ showCreateAction: false });
   return <Page title="Como Funciona" to="/dashboard" />;
 }
 
@@ -376,15 +376,13 @@ describe("DashboardShell as a layout route", () => {
   });
 
   describe("page options", () => {
-    it("drops Criar uma ação and applies the background only while the page that asks is open", async () => {
+    it("drops Criar uma ação only while the page that asks is open", async () => {
       signIn();
-      const { user, container } = renderShell("/how-it-works");
-      const root = () => container.firstElementChild as HTMLElement;
+      const { user } = renderShell("/how-it-works");
 
       expect(
         screen.queryByRole("button", { name: "Criar uma ação" }),
       ).not.toBeInTheDocument();
-      expect(root().style.backgroundColor).toBe("rgb(224, 246, 246)");
 
       await user.click(
         screen.getByRole("link", { name: "ir para /dashboard" }),
@@ -394,7 +392,6 @@ describe("DashboardShell as a layout route", () => {
       expect(
         screen.getByRole("button", { name: "Criar uma ação" }),
       ).toBeInTheDocument();
-      expect(root().style.backgroundColor).toBe("");
     });
   });
 

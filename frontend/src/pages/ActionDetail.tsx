@@ -15,7 +15,7 @@ import { getActionById } from "../features/action-detail/services";
 import { ReportActionButton } from "../features/report/components/ReportActionButton";
 import { ReportActionModal } from "../features/report/ReportActionModal";
 import { useAuth } from "../hooks/useAuth";
-import bgDashboard from "../assets/bg.svg";
+import { PageBackground } from "@/components/PageBackground";
 import type { Activity } from "@/services/contracts/activity";
 import {
   ACTIVITY_REMOVED_MESSAGE,
@@ -227,15 +227,7 @@ function ActionDetailView({ id }: { id: string | undefined }) {
             title={action.title}
           />
 
-          <div
-            className="bg-white flex-1"
-            style={{
-              backgroundImage: `url(${bgDashboard})`,
-              backgroundPosition: "top center",
-              backgroundRepeat: "no-repeat",
-              backgroundSize: "cover",
-            }}
-          >
+          <PageBackground className="bg-white flex-1">
             <div className="page-container py-10 flex flex-col gap-8">
               {action.moderation && (
                 <ModerationNotice moderation={action.moderation} />
@@ -291,7 +283,7 @@ function ActionDetailView({ id }: { id: string | undefined }) {
                 </div>
               </div>
             </div>
-          </div>
+          </PageBackground>
 
           {showModal && (
             <EnrollmentModal

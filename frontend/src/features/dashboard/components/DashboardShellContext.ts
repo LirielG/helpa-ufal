@@ -4,8 +4,6 @@ import type { UserProfile } from "../../../types/profile";
 export type DashboardShellOptions = {
   /** Shows the floating "Criar uma ação" button. Defaults to true. */
   showCreateAction?: boolean;
-  /** Page background color, behind the header, content and footer. */
-  background?: string;
 };
 
 type DashboardShellContextValue = {
@@ -24,16 +22,15 @@ export const DashboardShellContext =
  */
 export function useDashboardShellOptions({
   showCreateAction,
-  background,
 }: DashboardShellOptions) {
   const shell = useContext(DashboardShellContext);
 
   useLayoutEffect(() => {
     if (!shell) return;
 
-    shell.setOptions({ showCreateAction, background });
+    shell.setOptions({ showCreateAction });
     return () => shell.setOptions({});
-  }, [shell, showCreateAction, background]);
+  }, [shell, showCreateAction]);
 }
 
 /**

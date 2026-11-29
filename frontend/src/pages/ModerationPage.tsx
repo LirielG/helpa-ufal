@@ -12,7 +12,7 @@ import type {
   ModerationVerdict,
   ReportedActivity,
 } from "@/services/contracts/moderation";
-import bgDashboard from "@/assets/bg.svg";
+import { PageBackground } from "@/components/PageBackground";
 import { PageTitle } from "../components/PageTitle";
 
 /**
@@ -77,15 +77,7 @@ export function ModerationPage() {
   return (
     <>
       <PageTitle title="Denúncias" />
-      <div
-        className="w-full flex-1"
-        style={{
-          backgroundImage: `url(${bgDashboard})`,
-          backgroundPosition: "top center",
-          backgroundRepeat: "no-repeat",
-          backgroundSize: "cover",
-        }}
-      >
+      <PageBackground className="w-full flex-1">
         <div ref={containerRef} className="page-container py-8">
           <div className="bg-white rounded-2xl shadow-sm p-6 sm:p-8 space-y-6">
             <h1 className="text-2xl font-bold text-gray-900">
@@ -163,7 +155,7 @@ export function ModerationPage() {
             )}
           </div>
         </div>
-      </div>
+      </PageBackground>
 
       {pendingDecision && (
         <ModerationDecisionModal

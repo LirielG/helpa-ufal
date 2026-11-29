@@ -154,14 +154,7 @@ export function DashboardShell() {
 
   return (
     <DashboardShellContext.Provider value={shell}>
-      <div
-        className="min-h-screen flex flex-col bg-gray-50"
-        style={
-          options.background
-            ? { backgroundColor: options.background }
-            : undefined
-        }
-      >
+      <div className="min-h-screen flex flex-col bg-gray-50">
         <DashboardHeader
           onToggleSidebar={() => setMobileSidebarOpen(true)}
           onToggleDesktopSidebar={() =>

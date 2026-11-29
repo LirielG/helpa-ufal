@@ -434,6 +434,29 @@ describe("EnrollmentsPage", () => {
     });
   });
 
+  it("draws the list over the illustrated background", async () => {
+    server.use(
+      http.get(`${API}/activities/:id/enrollments`, () =>
+        HttpResponse.json({
+          items: [],
+          total: 0,
+          totalPages: 1,
+          page: 1,
+          limit: 20,
+          totalPresent: 0,
+        }),
+      ),
+    );
+
+    renderPage();
+
+    expect(
+      screen
+        .getByRole("heading", { name: "Inscritos" })
+        .closest('[style*="bg.svg"]'),
+    ).not.toBeNull();
+  });
+
   describe("loading state", () => {
     it("shows loading indicator while fetching", async () => {
       server.use(

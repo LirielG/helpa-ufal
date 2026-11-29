@@ -11,6 +11,7 @@ import { useEnrollmentActivity } from "@/features/enrollment-management/useEnrol
 import { AttendanceModal } from "@/features/enrollment-management/components/AttendanceModal";
 import type { EnrollmentListItem } from "@/services/contracts/enrollment";
 import { PageTitle } from "../components/PageTitle";
+import { PageBackground } from "@/components/PageBackground";
 
 /**
  * Page that displays the list of volunteers enrolled in an activity.
@@ -63,67 +64,71 @@ export function EnrollmentsPage() {
   return (
     <>
       <PageTitle title="Inscritos" />
-      <div className="page-container py-10 space-y-6">
-        <div className="flex items-center gap-4">
-          <BackLink fallbackTo={id ? `/activity/${id}` : "/dashboard"} />
-          <h1 className="text-2xl font-bold text-gray-900">Inscritos</h1>
-        </div>
-
-        {notice && <Alert type="warning" message={notice} />}
-
-        {isLoading && (
-          <p className="text-gray-500 text-center py-12" role="status">
-            Carregando inscritos…
-          </p>
-        )}
-
-        {!isLoading && error !== null && error !== undefined && (
-          <div className="space-y-4">
-            <Alert type="error" message={error} />
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => goToPage(page)}
-            >
-              Tentar novamente
-            </Button>
+      <PageBackground className="w-full flex-1">
+        <div className="page-container py-10 space-y-6">
+          <div className="flex items-center gap-4">
+            <BackLink fallbackTo={id ? `/activity/${id}` : "/dashboard"} />
+            <h1 className="text-2xl font-bold text-gray-900">Inscritos</h1>
           </div>
-        )}
 
-        {!isLoading && error === null && data && (
-          <>
-            <EnrollmentListHeader
-              total={data.total}
-              totalPresent={data.totalPresent}
-              slots={activity?.slots ?? null}
-              availableSlots={activity?.availableSlots ?? null}
-            />
+          {notice && <Alert type="warning" message={notice} />}
 
-            {data.items.length === 0 ? (
-              <div className="text-center py-16 text-gray-500">
-                <p className="text-lg font-medium">Nenhum inscrito ainda.</p>
-                <p className="text-sm mt-1">
-                  Quando alguém se inscrever, aparecerá aqui.
-                </p>
-              </div>
-            ) : (
-              <>
-                <EnrollmentTable
-                  enrollments={data.items}
-                  onHomologate={
-                    workloadCeiling === undefined ? undefined : openHomologation
-                  }
-                />
-                <Pagination
-                  page={page}
-                  totalPages={totalPages}
-                  onPageChange={goToPage}
-                />
-              </>
-            )}
-          </>
-        )}
-      </div>
+          {isLoading && (
+            <p className="text-gray-500 text-center py-12" role="status">
+              Carregando inscritos…
+            </p>
+          )}
+
+          {!isLoading && error !== null && error !== undefined && (
+            <div className="space-y-4">
+              <Alert type="error" message={error} />
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => goToPage(page)}
+              >
+                Tentar novamente
+              </Button>
+            </div>
+          )}
+
+          {!isLoading && error === null && data && (
+            <>
+              <EnrollmentListHeader
+                total={data.total}
+                totalPresent={data.totalPresent}
+                slots={activity?.slots ?? null}
+                availableSlots={activity?.availableSlots ?? null}
+              />
+
+              {data.items.length === 0 ? (
+                <div className="text-center py-16 text-gray-500">
+                  <p className="text-lg font-medium">Nenhum inscrito ainda.</p>
+                  <p className="text-sm mt-1">
+                    Quando alguém se inscrever, aparecerá aqui.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <EnrollmentTable
+                    enrollments={data.items}
+                    onHomologate={
+                      workloadCeiling === undefined
+                        ? undefined
+                        : openHomologation
+                    }
+                  />
+                  <Pagination
+                    page={page}
+                    totalPages={totalPages}
+                    onPageChange={goToPage}
+                  />
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </PageBackground>
 
       {homologating && workloadCeiling !== undefined && (
         <AttendanceModal
