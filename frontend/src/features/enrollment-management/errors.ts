@@ -1,6 +1,7 @@
 import {
   ApiError,
   CONNECTION_ERROR_MESSAGE,
+  isActivityRemoved,
   isConnectionFailure,
 } from "@/services/apiError";
 
@@ -25,6 +26,8 @@ export function getEnrollmentsErrorMessage(error: ApiError): string | null {
 
 export type AttendanceErrorResolution =
   | { kind: "sessionExpired" }
+  /** Moderation removed the activity: the modal closes and the list reloads into the removed state. */
+  | { kind: "removed" }
   /** Belongs next to the hours field. */
   | { kind: "field"; text: string }
   /** The list no longer matches the server; the caller should reload it. */
@@ -49,6 +52,8 @@ export function resolveAttendanceError(
 
   // The HTTP client already notified the session handler.
   if (error.status === 401) return { kind: "sessionExpired" };
+
+  if (isActivityRemoved(error)) return { kind: "removed" };
 
   if (isConnectionFailure(error)) {
     return {

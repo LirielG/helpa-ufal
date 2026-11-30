@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { Button } from "@/components/Button";
 import { BackLink } from "@/components/BackLink";
 import { Alert } from "@/components/Alert";
@@ -9,6 +9,7 @@ import { EnrollmentListHeader } from "@/features/enrollment-management/component
 import { useEnrollments } from "@/features/enrollment-management/useEnrollments";
 import { useEnrollmentActivity } from "@/features/enrollment-management/useEnrollmentActivity";
 import { AttendanceModal } from "@/features/enrollment-management/components/AttendanceModal";
+import { ACTIVITY_REMOVED_MESSAGE } from "@/services/apiError";
 import type { EnrollmentListItem } from "@/services/contracts/enrollment";
 import { PageTitle } from "../components/PageTitle";
 import { PageBackground } from "@/components/PageBackground";
@@ -33,6 +34,7 @@ export function EnrollmentsPage() {
     totalPages,
     isLoading,
     error,
+    removed,
     goToPage,
     applyAttendance,
   } = useEnrollments(id);
@@ -63,6 +65,14 @@ export function EnrollmentsPage() {
     reloadActivity();
   };
 
+  // The reload lands on the removed state; an earlier stale notice would only
+  // contradict it.
+  const handleRemoved = () => {
+    setHomologating(null);
+    setNotice(null);
+    void goToPage(page);
+  };
+
   return (
     <>
       <PageTitle title="Inscritos" />
@@ -82,6 +92,18 @@ export function EnrollmentsPage() {
 
           <div aria-busy={isLoading} className="space-y-6">
             {isLoading && <EnrollmentsSkeleton />}
+
+            {!isLoading && removed && (
+              <div className="flex flex-col items-start gap-4">
+                <Alert type="warning" message={ACTIVITY_REMOVED_MESSAGE} />
+                <Link
+                  to={`/activity/${id}`}
+                  className="px-4 py-3 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium transition"
+                >
+                  Ver ação
+                </Link>
+              </div>
+            )}
 
             {!isLoading && error !== null && error !== undefined && (
               <div className="space-y-4">
@@ -147,6 +169,7 @@ export function EnrollmentsPage() {
             setHomologating(null);
           }}
           onStale={handleStale}
+          onRemoved={handleRemoved}
         />
       )}
     </>

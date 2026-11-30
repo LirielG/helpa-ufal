@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { ApiError } from "@/services/apiError";
+import { ApiError, isActivityRemoved } from "@/services/apiError";
 import { fetchEnrollments } from "./services";
 import { getEnrollmentsErrorMessage } from "./errors";
 import type {
@@ -15,6 +15,8 @@ const PAGE_LIMIT = 20;
  * Error handling:
  * - ApiError is mapped to a pt-BR message via getEnrollmentsErrorMessage.
  * - 401 maps to null: the middleware redirects and nothing is displayed.
+ * - 410 ACTIVITY_REMOVED sets `removed` and clears the list: a retry would get
+ *   the same answer, so the page shows the removal instead of an error.
  * - Non-ApiError exceptions (unexpected) produce a generic message.
  */
 export function useEnrollments(activityId: string) {
@@ -22,6 +24,7 @@ export function useEnrollments(activityId: string) {
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [removed, setRemoved] = useState(false);
 
   // Clicking quickly between pages fires overlapping requests that can settle
   // out of order. Only the newest one may touch the screen, so a late response
@@ -44,6 +47,7 @@ export function useEnrollments(activityId: string) {
       setPage(targetPage);
       setIsLoading(true);
       setError(null);
+      setRemoved(false);
 
       try {
         const result = await fetchEnrollments(
@@ -56,6 +60,12 @@ export function useEnrollments(activityId: string) {
         setData(result);
       } catch (err) {
         if (!isCurrent()) return;
+
+        if (isActivityRemoved(err)) {
+          setData(null);
+          setRemoved(true);
+          return;
+        }
 
         const message =
           err instanceof ApiError
@@ -122,6 +132,7 @@ export function useEnrollments(activityId: string) {
     totalPages,
     isLoading,
     error,
+    removed,
     goToPage: runLoad,
     applyAttendance,
   };
