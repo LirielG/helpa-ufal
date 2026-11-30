@@ -30,35 +30,53 @@ async function main() {
   try {
     const user = await seedAdmin();
 
-    const addressArapiraca = await prisma.address.upsert({
-      where: { id: "00000000-0000-4000-a000-000000000001" },
-      update: {
-        zipCode: "57309005",
-      },
-      create: {
-        id: "00000000-0000-4000-a000-000000000001",
-        addressLine: "Av. Manoel Severino Silva, s/n - Campus Arapiraca",
-        district: "Bom Sucesso",
-        zipCode: "57309005",
-        city: "Arapiraca",
-        state: "AL",
-      },
+    // update mirrors create so a rerun corrects addresses seeded by an older version.
+    const upsertAddress = (data: {
+      id: string;
+      addressLine: string;
+      district: string;
+      zipCode: string;
+      city: string;
+      state: string;
+    }) => {
+      const { id, ...fields } = data;
+      return prisma.address.upsert({
+        where: { id },
+        update: fields,
+        create: data,
+      });
+    };
+
+    const addressArapiraca = await upsertAddress({
+      id: "00000000-0000-4000-a000-000000000001",
+      addressLine: "Av. Manoel Severino Silva, s/n - Campus Arapiraca",
+      district: "Bom Sucesso",
+      zipCode: "57309005",
+      city: "Arapiraca",
+      state: "AL",
     });
 
-    const addressMaceio = await prisma.address.upsert({
-      where: { id: "00000000-0000-4000-a000-000000000002" },
-      update: {
-        zipCode: "57072900",
-      },
-      create: {
-        id: "00000000-0000-4000-a000-000000000002",
-        addressLine: "Av. Lourival Melo Mota, s/n - Campus A. C. Simões",
-        district: "Cidade Universitária",
-        zipCode: "57072900",
-        city: "Maceió",
-        state: "AL",
-      },
+    const addressMaceio = await upsertAddress({
+      id: "00000000-0000-4000-a000-000000000002",
+      addressLine: "Av. Lourival Melo Mota, s/n - Campus A. C. Simões",
+      district: "Cidade Universitária",
+      zipCode: "57072900",
+      city: "Maceió",
+      state: "AL",
     });
+
+    const addressPenedo = await upsertAddress({
+      id: "00000000-0000-4000-a000-000000000003",
+      addressLine: "Av. Beira Rio, s/n - Unidade Educacional Penedo",
+      district: "Centro Histórico",
+      zipCode: "57200000",
+      city: "Penedo",
+      state: "AL",
+    });
+
+    // The hackathon title carries the year, so it must follow the relative start date.
+    const hackathonStart = daysFromNow(14);
+    const hackathonYear = hackathonStart.getFullYear();
 
     const nativeActivities = [
       {
@@ -101,19 +119,19 @@ async function main() {
       },
       {
         id: "00000000-0000-4000-8000-000000000003",
-        title: "Hackathon e Mostra Tecnológica UFAL 2026",
+        title: `Hackathon e Mostra Tecnológica UFAL ${hackathonYear}`,
         type: ActivityType.EVENT,
         campus: CampusLocation.MACEIO,
-        startDate: daysFromNow(14),
+        startDate: hackathonStart,
         endDate: daysFromNow(16),
         slots: 100,
         status: ActivityStatus.OPEN,
         details: {
           description:
             "Maratona de inovação e desenvolvimento de protótipos focada em soluções para desafios comunitários e sustentabilidade universitária.",
-          area: "Inovação e Tecnologia",
+          area: "Tecnologia e Inovação",
           format: ActivityFormat.IN_PERSON,
-          url: "https://helpa.ufal.br/eventos/hackathon-2026",
+          url: `https://helpa.ufal.br/eventos/hackathon-${hackathonYear}`,
           workloadHours: 24,
           addressId: addressMaceio.id,
         },
@@ -153,7 +171,7 @@ async function main() {
           format: ActivityFormat.IN_PERSON,
           url: null,
           workloadHours: 35,
-          addressId: null,
+          addressId: addressPenedo.id,
         },
       },
     ];
