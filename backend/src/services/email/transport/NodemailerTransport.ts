@@ -2,6 +2,7 @@ import nodemailer from "nodemailer";
 import type { TestAccount, Transporter } from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport/index.js";
 import { env } from "@/config/env.js";
+import { DEVELOPMENT_DEFAULT_FROM } from "@/services/email/transport/defaults.js";
 import type {
   EmailMessage,
   IEmailTransport,
@@ -21,8 +22,6 @@ type Props = {
 };
 
 const DEFAULT_SMTP_PORT = 587;
-// Only reachable outside production, where MAIL_FROM is required.
-const DEVELOPMENT_DEFAULT_FROM = "Helpa <no-reply@helpa.local>";
 
 // Nodemailer waits up to 2 minutes to connect and 10 minutes on an idle
 // socket; a blocked SMTP port must fail fast instead of stalling callers.
