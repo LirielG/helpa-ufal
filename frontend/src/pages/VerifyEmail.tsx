@@ -34,6 +34,12 @@ export type VerifyEmailRouteState = ReturnToState & {
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
+// A 429 on the per-e-mail quota can mean most of an hour, which reads
+// better in minutes than in thousands of seconds.
+function formatWait(seconds: number): string {
+  return seconds < 60 ? `${seconds}s` : `${Math.ceil(seconds / 60)}min`;
+}
+
 export function VerifyEmail() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -51,10 +57,11 @@ export function VerifyEmail() {
   const [isResending, setIsResending] = useState(false);
   const isVerifyingRef = useRef(false);
 
-  // A code was sent just before the visitor got here, so asking for another
-  // one at once would only spend the quota.
+  // The sign-up has just sent a code, so asking for another one at once would
+  // only spend the quota. The login sends one only when none is valid, so the
+  // code the visitor is waiting for may never have arrived: no wait there.
   const { secondsLeft, start: startCooldown } = useCountdown(
-    handedEmail ? RESEND_COOLDOWN_SECONDS : 0,
+    routeState?.reason === "signUp" ? RESEND_COOLDOWN_SECONDS : 0,
   );
 
   const {
@@ -200,7 +207,7 @@ export function VerifyEmail() {
               className="text-blue-600 hover:text-blue-700 font-medium cursor-pointer disabled:cursor-not-allowed disabled:text-gray-400"
             >
               {secondsLeft > 0
-                ? `Reenviar código em ${secondsLeft}s`
+                ? `Reenviar código em ${formatWait(secondsLeft)}`
                 : "Reenviar código"}
             </button>
           </p>

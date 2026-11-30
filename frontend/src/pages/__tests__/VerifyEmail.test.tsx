@@ -9,6 +9,7 @@ import {
   screen,
   server,
   submitLoginForm,
+  submitStudentSignUpForm,
   submitVerifyEmailForm,
 } from "@/test";
 import {
@@ -157,17 +158,31 @@ describe("VerifyEmail", () => {
   });
 
   describe("resending the code", () => {
-    it("waits 60 seconds after arriving, since a code was just sent", async () => {
+    it("waits 60 seconds after a sign-up, since a code was just sent", async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
-      await arriveFromLogin();
+      const { user } = renderAt("/register");
+      await submitStudentSignUpForm(user);
+      await screen.findByText(
+        "Enviamos um código para jessica@ufal.br. Ele vale por 24 horas.",
+      );
 
       expect(resendButton()).toBeDisabled();
-      expect(resendButton()).toHaveTextContent(/em (59|60)s/);
+      expect(resendButton()).toHaveTextContent("Reenviar código em 1min");
 
-      act(() => vi.advanceTimersByTime(60_000));
+      act(() => vi.advanceTimersByTime(30_000));
+      expect(resendButton()).toHaveTextContent(/em (29|30)s/);
 
+      act(() => vi.advanceTimersByTime(30_000));
       expect(resendButton()).toBeEnabled();
       expect(resendButton()).toHaveTextContent(/^Reenviar código$/);
+    });
+
+    // The login sends a code only when none is valid, so the one the visitor
+    // is waiting for may never have arrived.
+    it("lets the visitor resend at once after the login", async () => {
+      await arriveFromLogin();
+
+      expect(resendButton()).toBeEnabled();
     });
 
     it("sends a new code to the same e-mail and waits 60 seconds again", async () => {
@@ -176,7 +191,6 @@ describe("VerifyEmail", () => {
         () => new HttpResponse(null, { status: 204 }),
       );
       const { user } = await arriveFromLogin();
-      act(() => vi.advanceTimersByTime(60_000));
 
       await user.click(resendButton());
 
@@ -206,21 +220,41 @@ describe("VerifyEmail", () => {
         ),
       );
       const { user } = await arriveFromLogin();
-      act(() => vi.advanceTimersByTime(60_000));
 
       await user.click(resendButton());
 
       expect(
         await screen.findByText(TOO_MANY_REQUESTS_MESSAGE),
       ).toBeInTheDocument();
-      expect(resendButton()).toHaveTextContent(/em (119|120)s/);
+      expect(resendButton()).toHaveTextContent("Reenviar código em 2min");
 
       act(() => vi.advanceTimersByTime(60_000));
       expect(resendButton()).toBeDisabled();
+      expect(resendButton()).toHaveTextContent(/em (1min|60s)/);
 
       act(() => vi.advanceTimersByTime(61_000));
       expect(resendButton()).toBeEnabled();
     });
+  });
+
+  it("shows a long wait in minutes", async () => {
+    spyOnResend(() =>
+      HttpResponse.json(
+        {
+          status: 429,
+          code: "TOO_MANY_REQUESTS",
+          message: "Too many requests. Please try again later.",
+        },
+        { status: 429, headers: { "Retry-After": "3541" } },
+      ),
+    );
+    const { user } = await arriveFromLogin();
+
+    await user.click(resendButton());
+
+    expect(
+      await screen.findByRole("button", { name: "Reenviar código em 60min" }),
+    ).toBeDisabled();
   });
 
   describe("opened without an e-mail (direct link)", () => {
