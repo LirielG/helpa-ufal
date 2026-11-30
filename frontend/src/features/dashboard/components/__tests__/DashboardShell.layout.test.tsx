@@ -132,8 +132,8 @@ describe("DashboardShell as a layout route", () => {
     });
 
     it("starts expanded and still toggles when localStorage throws", async () => {
-      // Only the sidebar's keys: the auth store and the header read storage
-      // on their own, outside what this test covers.
+      // Only the sidebar's keys: the auth store reads storage on its own,
+      // outside what this test covers.
       const getItem = Storage.prototype.getItem;
       const setItem = Storage.prototype.setItem;
       vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (

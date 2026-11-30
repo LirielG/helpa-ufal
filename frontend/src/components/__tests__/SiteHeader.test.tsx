@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Route, Routes, useLocation } from "react-router";
 import {
   CurrentUrl,
@@ -31,6 +31,10 @@ function renderHeaderAt(route: string) {
 }
 
 describe("SiteHeader", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   describe("for a visitor", () => {
     it("shows the logo, navigation tabs, Entrar and Cadastrar-se, but no profile or Sair", () => {
       renderHeaderAt("/activity/act-1");
@@ -149,6 +153,38 @@ describe("SiteHeader", () => {
       ).not.toBeInTheDocument();
 
       // O botão "Sair" não é mais testado como ausente aqui, pois a DashboardShell o renderiza através da Sidebar.
+    });
+  });
+
+  describe("when localStorage throws on read", () => {
+    function blockStorageReads() {
+      vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+        throw new Error("SecurityError");
+      });
+    }
+
+    it("still renders the visitor header", () => {
+      blockStorageReads();
+      renderHeaderAt("/activity/act-1");
+
+      expect(
+        screen.getByRole("button", { name: "Entrar" }),
+      ).toBeInTheDocument();
+    });
+
+    it("still renders the signed-in header", () => {
+      signIn();
+      blockStorageReads();
+      renderHeaderAt("/activity/act-1");
+
+      expect(
+        screen.getByRole("button", {
+          name: "Ir para a página inicial do Helpa",
+        }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Entrar" }),
+      ).not.toBeInTheDocument();
     });
   });
 });
