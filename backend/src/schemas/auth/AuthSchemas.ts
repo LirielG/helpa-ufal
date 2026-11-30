@@ -17,7 +17,7 @@ export const passwordField = z.string().refine(isPasswordValid, {
 
 // Accepts what a person types or pastes (lowercase, hyphens, Unicode dashes,
 // O for 0) and outputs the stored form.
-const resetCodeField = z.string().transform((value, ctx) => {
+const userCodeField = z.string().transform((value, ctx) => {
   const code = normalizeValidationCode(value, USER_CODE_LENGTH);
   if (!code) {
     ctx.addIssue({
@@ -33,14 +33,21 @@ export const ForgotPasswordSchema = z.object({ email: emailField });
 
 export const VerifyResetCodeSchema = z.object({
   email: emailField,
-  code: resetCodeField,
+  code: userCodeField,
 });
+
+export const VerifyEmailSchema = z.object({
+  email: emailField,
+  code: userCodeField,
+});
+
+export const ResendVerificationEmailSchema = z.object({ email: emailField });
 
 // A new password equal to the current one is accepted, unlike PATCH
 // /users/me: whoever forgot it cannot know what the current one is.
 export const ResetPasswordSchema = z.object({
   email: emailField,
-  code: resetCodeField,
+  code: userCodeField,
   newPassword: passwordField,
 });
 
@@ -70,3 +77,7 @@ export type RegisterInput = z.infer<typeof RegisterSchema>;
 export type ForgotPasswordInput = z.infer<typeof ForgotPasswordSchema>;
 export type VerifyResetCodeInput = z.infer<typeof VerifyResetCodeSchema>;
 export type ResetPasswordInput = z.infer<typeof ResetPasswordSchema>;
+export type VerifyEmailInput = z.infer<typeof VerifyEmailSchema>;
+export type ResendVerificationEmailInput = z.infer<
+  typeof ResendVerificationEmailSchema
+>;

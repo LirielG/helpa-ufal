@@ -6,6 +6,13 @@ function clientIp(req: Request): string {
   return ipKeyGenerator(req.ip ?? req.socket.remoteAddress ?? "unknown");
 }
 
+function emailKey(req: Request): string {
+  const email: unknown = req.body?.email;
+  return typeof email === "string"
+    ? `email:${email.trim().toLowerCase()}`
+    : clientIp(req);
+}
+
 export const loginRateLimiter = createRateLimiter({
   windowMs: 15 * 60_000,
   limit: 10,
@@ -34,12 +41,7 @@ export const forgotPasswordEmailRateLimiter = createRateLimiter({
   windowMs: 60 * 60_000,
   limit: 3,
   identifier: "forgot-password-email",
-  keyGenerator: (req) => {
-    const email: unknown = req.body?.email;
-    return typeof email === "string"
-      ? `email:${email.trim().toLowerCase()}`
-      : clientIp(req);
-  },
+  keyGenerator: emailKey,
 });
 
 export const verifyResetCodeRateLimiter = createRateLimiter({
@@ -52,4 +54,25 @@ export const resetPasswordRateLimiter = createRateLimiter({
   windowMs: 15 * 60_000,
   limit: 10,
   identifier: "reset-password",
+});
+
+// Same policies as the password reset routes, with counters of their own, so
+// confirming an e-mail does not spend the quota of resetting a password.
+export const resendVerificationIpRateLimiter = createRateLimiter({
+  windowMs: 15 * 60_000,
+  limit: 5,
+  identifier: "verify-email-resend-ip",
+});
+
+export const resendVerificationEmailRateLimiter = createRateLimiter({
+  windowMs: 60 * 60_000,
+  limit: 3,
+  identifier: "verify-email-resend-email",
+  keyGenerator: emailKey,
+});
+
+export const verifyEmailRateLimiter = createRateLimiter({
+  windowMs: 15 * 60_000,
+  limit: 10,
+  identifier: "verify-email",
 });

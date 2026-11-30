@@ -7,4 +7,6 @@ export interface IAuthController {
   forgotPassword(req: Request, res: Response): Promise<void>;
   verifyResetCode(req: Request, res: Response): Promise<void>;
   resetPassword(req: Request, res: Response): Promise<void>;
+  verifyEmail(req: Request, res: Response): Promise<void>;
+  resendVerificationEmail(req: Request, res: Response): Promise<void>;
 }

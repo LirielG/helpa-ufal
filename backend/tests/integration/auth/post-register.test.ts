@@ -109,10 +109,15 @@ describe("POST /auth/register", () => {
     expect(probe.status).toBe(401);
   });
 
-  it("the created account can authenticate via login (register → login → protected)", async () => {
+  it("the created account can authenticate via login once its e-mail is verified (register → login → protected)", async () => {
     // Prova o AC "cadastro continua funcionando": o fluxo completo do usuário.
+    // The verification step itself is covered in email-verification.test.ts.
     const payload = aStudentPayload();
     await request(app).post(REGISTER_URL).send(payload).expect(201);
+    await prisma.user.update({
+      where: { email: payload.email },
+      data: { emailVerifiedAt: new Date() },
+    });
 
     const login = await request(app)
       .post(LOGIN_URL)

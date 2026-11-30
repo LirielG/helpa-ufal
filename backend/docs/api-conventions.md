@@ -143,6 +143,9 @@ os três cabeçalhos são expostos pelo CORS para o frontend.
 | Pedido de redefinição por e-mail     | E-mail do corpo, com `trim` e minúsculas, em `POST /auth/forgot-password`; sem e-mail, o IP | 3             | 1 h    |
 | Conferência do código de redefinição | IP, somente `POST /auth/forgot-password/verify`                                             | 10            | 15 min |
 | Redefinição de senha                 | IP, somente `POST /auth/reset-password`                                                     | 10            | 15 min |
+| Reenvio do código de confirmação     | IP, somente `POST /auth/verify-email/resend`                                                | 5             | 15 min |
+| Reenvio da confirmação por e-mail    | E-mail do corpo, como no pedido de redefinição, em `POST /auth/verify-email/resend`         | 3             | 1 h    |
+| Confirmação de e-mail                | IP, somente `POST /auth/verify-email`                                                       | 10            | 15 min |
 
 - A quota geral do cliente é compartilhada entre rotas. Um mesmo usuário mantém
   seu contador ao trocar de IP ou renovar o token; usuários diferentes no mesmo IP
@@ -151,7 +154,8 @@ os três cabeçalhos são expostos pelo CORS para o frontend.
   assinatura e da expiração. Isso não autentica a requisição: as rotas protegidas
   continuam verificando no banco a existência do usuário, a versão da sessão e as
   permissões. Um token revogado não recupera acesso por identificar um contador.
-- Os contadores específicos de login, cadastro, certificado e redefinição de senha são
+- Os contadores específicos de login, cadastro, certificado, redefinição de senha e
+  confirmação de e-mail são
   independentes entre si e usam a chave da tabela mesmo com cookie válido. As quotas
   gerais também se aplicam.
 - Em `POST /auth/forgot-password`, o contador por IP roda antes do contador por e-mail. O
@@ -161,6 +165,8 @@ os três cabeçalhos são expostos pelo CORS para o frontend.
   palpite testa uma conta só, e cada código aceita no máximo 5 tentativas erradas, somando
   `POST /auth/forgot-password/verify` e `POST /auth/reset-password`. A 5ª apaga o código; só
   um novo pedido gera outro. Todas as falhas respondem o mesmo `422 INVALID_RESET_CODE`.
+  O código de confirmação de e-mail segue a mesma regra em `POST /auth/verify-email`,
+  com `422 INVALID_VERIFICATION_CODE`.
 - `OPTIONS` não consome quota. As demais requisições contam, inclusive as que
   respondem erro. Ao esgotar a quota da instância, todos os clientes recebem `429`
   nas requisições seguintes até o contador reiniciar.

@@ -132,22 +132,61 @@ describe("public route rate limits", () => {
       .expect(204);
   });
 
-  it.each(["/auth/forgot-password/verify", "/auth/reset-password"])(
-    "limits %s to ten requests per IP in 15 minutes",
-    async (url) => {
-      const app = await importApp();
+  it("limits verification resends to five per IP and three per e-mail, apart from password reset", async () => {
+    const app = await importApp();
 
-      for (let count = 0; count < 10; count++) {
-        await request(app).post(url).send({}).expect(400);
-      }
-      const response = await request(app).post(url).send({});
+    for (let count = 0; count < 3; count++) {
+      await request(app)
+        .post("/auth/verify-email/resend")
+        .set("X-Forwarded-For", `192.0.2.${count + 1}`)
+        .send({ email: "target@ufal.br" })
+        .expect(204);
+    }
+    const byEmail = await request(app)
+      .post("/auth/verify-email/resend")
+      .set("X-Forwarded-For", "192.0.2.9")
+      .send({ email: "target@ufal.br" });
+    expect(byEmail.status).toBe(429);
+    expect(Number(byEmail.headers["retry-after"])).toBeGreaterThan(900);
 
-      expect(response.status).toBe(429);
-      expect(response.body.code).toBe("TOO_MANY_REQUESTS");
-      expect(Number(response.headers["retry-after"])).toBeLessThanOrEqual(900);
-      await request(app).post("/auth/login").send({}).expect(400);
-    },
-  );
+    for (let count = 0; count < 5; count++) {
+      await request(app)
+        .post("/auth/verify-email/resend")
+        .set("X-Forwarded-For", "198.51.100.1")
+        .send({ email: `ip-${count}@ufal.br` })
+        .expect(204);
+    }
+    const byIp = await request(app)
+      .post("/auth/verify-email/resend")
+      .set("X-Forwarded-For", "198.51.100.1")
+      .send({ email: "ip-5@ufal.br" });
+    expect(byIp.status).toBe(429);
+    expect(Number(byIp.headers["retry-after"])).toBeLessThanOrEqual(900);
+
+    await request(app)
+      .post("/auth/forgot-password")
+      .set("X-Forwarded-For", "198.51.100.1")
+      .send({ email: "target@ufal.br" })
+      .expect(204);
+  });
+
+  it.each([
+    "/auth/forgot-password/verify",
+    "/auth/reset-password",
+    "/auth/verify-email",
+  ])("limits %s to ten requests per IP in 15 minutes", async (url) => {
+    const app = await importApp();
+
+    for (let count = 0; count < 10; count++) {
+      await request(app).post(url).send({}).expect(400);
+    }
+    const response = await request(app).post(url).send({});
+
+    expect(response.status).toBe(429);
+    expect(response.body.code).toBe("TOO_MANY_REQUESTS");
+    expect(Number(response.headers["retry-after"])).toBeLessThanOrEqual(900);
+    await request(app).post("/auth/login").send({}).expect(400);
+  });
 
   it("applies only the general policies to authenticated routes, public listings and logout", async () => {
     const { token } = await createStudent();

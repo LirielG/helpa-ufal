@@ -33,7 +33,10 @@ function unique(prefix: string): string {
 export type AuthenticatedFixture = { user: User; token: string };
 
 type UserOverrides = Partial<
-  Pick<User, "fullName" | "email" | "passwordHash" | "isManager">
+  Pick<
+    User,
+    "fullName" | "email" | "passwordHash" | "isManager" | "emailVerifiedAt"
+  >
 > & { password?: string };
 
 async function buildUserData(overrides: UserOverrides) {
@@ -46,6 +49,7 @@ async function buildUserData(overrides: UserOverrides) {
       ? await bcryptjs.hash(password, 4)
       : DEFAULT_PASSWORD_HASH,
     isManager: false,
+    emailVerifiedAt: new Date(),
     ...rest,
   };
 }

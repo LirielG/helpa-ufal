@@ -6,7 +6,9 @@ import {
   ForgotPasswordSchema,
   LoginSchema,
   RegisterSchema,
+  ResendVerificationEmailSchema,
   ResetPasswordSchema,
+  VerifyEmailSchema,
   VerifyResetCodeSchema,
 } from "@/schemas/auth/AuthSchemas.js";
 import { authCookieMaxAge, authCookieOptions } from "@/config/auth-cookie.js";
@@ -66,6 +68,23 @@ class AuthController implements IAuthController {
   public async resetPassword(req: Request, res: Response): Promise<void> {
     const data = ResetPasswordSchema.parse(req.body);
     await this._authService.resetPassword(data);
+
+    res.status(204).send();
+  }
+
+  public async verifyEmail(req: Request, res: Response): Promise<void> {
+    const data = VerifyEmailSchema.parse(req.body);
+    await this._authService.verifyEmail(data);
+
+    res.status(204).send();
+  }
+
+  public async resendVerificationEmail(
+    req: Request,
+    res: Response,
+  ): Promise<void> {
+    const data = ResendVerificationEmailSchema.parse(req.body);
+    await this._authService.resendVerificationEmail(data);
 
     res.status(204).send();
   }

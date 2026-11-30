@@ -42,6 +42,8 @@ export async function seedAdmin() {
       passwordHash,
       userType: UserType.TEACHER,
       isManager: true,
+      // Nobody can receive a code for the admin before the first login.
+      emailVerifiedAt: new Date(),
     },
   });
 

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
 import AuthService from "../AuthService.js";
 import type { IUserRepository } from "@/repositories/auth/IUserRepository.js";
+import type { IUserCodeRepository } from "@/repositories/auth/IUserCodeRepository.js";
+import type { IEmailService } from "@/services/email/IEmailService.js";
 import type { RegisterInput } from "@/schemas/auth/AuthSchemas.js";
 import type { User } from "@prisma/client";
 import { expectHttpError } from "@/utils/tests.js";
@@ -28,6 +30,19 @@ const TEACHER_INPUT: RegisterInput = {
   cndb: "CNDB-001",
 };
 
+// Register also issues the e-mail verification code; its behavior is
+// covered in AuthService.emailVerification.test.ts.
+function verificationDeps() {
+  return {
+    userCodeRepository: {
+      save: vi.fn().mockResolvedValue(undefined),
+    } as unknown as IUserCodeRepository,
+    emailService: {
+      send: vi.fn().mockResolvedValue(undefined),
+    } as unknown as IEmailService,
+  };
+}
+
 function aUser(overrides: Partial<User> = {}): User {
   return {
     id: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
@@ -37,6 +52,7 @@ function aUser(overrides: Partial<User> = {}): User {
     userType: "STUDENT",
     isManager: false,
     tokenVersion: 0,
+    emailVerifiedAt: null,
     createdAt: new Date("2026-08-26T21:00:00.000Z"),
     updatedAt: new Date("2026-08-26T21:00:00.000Z"),
     ...overrides,
@@ -65,7 +81,10 @@ describe("AuthService.register", () => {
       const userRepository = mockRepository({
         createWithSubtype: vi.fn().mockResolvedValue(user),
       });
-      const service = new AuthService({ userRepository });
+      const service = new AuthService({
+        userRepository,
+        ...verificationDeps(),
+      });
 
       const result = await service.register(input);
 
@@ -87,7 +106,7 @@ describe("AuthService.register", () => {
   it("does not sign any JWT during registration", async () => {
     // Refactoring decision guard: token issuance is unique to the login.
     const userRepository = mockRepository();
-    const service = new AuthService({ userRepository });
+    const service = new AuthService({ userRepository, ...verificationDeps() });
 
     await service.register(STUDENT_INPUT);
 
@@ -96,7 +115,7 @@ describe("AuthService.register", () => {
 
   it("persists a bcrypt hash, never the raw password", async () => {
     const userRepository = mockRepository();
-    const service = new AuthService({ userRepository });
+    const service = new AuthService({ userRepository, ...verificationDeps() });
 
     await service.register(STUDENT_INPUT);
 
@@ -119,7 +138,7 @@ describe("AuthService.register", () => {
     const userRepository = mockRepository({
       findByEmail: vi.fn().mockResolvedValue(aUser()),
     });
-    const service = new AuthService({ userRepository });
+    const service = new AuthService({ userRepository, ...verificationDeps() });
 
     await expectHttpError(
       service.register(STUDENT_INPUT),
@@ -137,7 +156,7 @@ describe("AuthService.register", () => {
         .fn()
         .mockRejectedValue(new Error("database unavailable")),
     });
-    const service = new AuthService({ userRepository });
+    const service = new AuthService({ userRepository, ...verificationDeps() });
 
     await expect(service.register(STUDENT_INPUT)).rejects.toThrow(
       "database unavailable",

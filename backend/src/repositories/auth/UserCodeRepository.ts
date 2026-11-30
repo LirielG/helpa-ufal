@@ -109,6 +109,32 @@ class UserCodeRepository implements IUserCodeRepository {
       });
     });
   }
+
+  public async verifyEmail(
+    id: string,
+    tokenHash: string,
+    now: Date,
+  ): Promise<User | null> {
+    const where = { id, tokenHash, expiresAt: { gt: now } };
+
+    return this._prisma.$transaction(async (tx) => {
+      const code = await tx.userCode.findFirst({
+        where,
+        select: { userId: true },
+      });
+      if (!code) return null;
+
+      // Same single-use guarantee as resetPassword: of two concurrent
+      // requests, only the one whose delete matches the row goes on.
+      const { count } = await tx.userCode.deleteMany({ where });
+      if (count === 0) return null;
+
+      return tx.user.update({
+        where: { id: code.userId },
+        data: { emailVerifiedAt: now },
+      });
+    });
+  }
 }
 
 export default UserCodeRepository;
