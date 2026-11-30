@@ -873,6 +873,89 @@ describe("ActionRegister", () => {
     );
   });
 
+  describe("address validation", () => {
+    const VALID_ADDRESS = {
+      Logradouro: "Rua Dois, 100",
+      Bairro: "Centro",
+      CEP: "57300-000",
+      Cidade: "Arapiraca",
+      Estado: "AL",
+    };
+
+    async function submitInPersonWith(
+      user: UserEvent,
+      format: "IN_PERSON" | "HYBRID",
+      overrides: Partial<Record<keyof typeof VALID_ADDRESS, string>>,
+    ) {
+      await fillStep1(user);
+      await user.selectOptions(
+        screen.getByLabelText("Formato da ação"),
+        format,
+      );
+
+      const numberInputs = screen.getAllByRole("spinbutton");
+      await user.type(numberInputs[0], "4");
+      await user.type(numberInputs[1], "30");
+      fireEvent.change(screen.getByLabelText("Data de início"), {
+        target: { value: futureDateDisplay() },
+      });
+      fireEvent.change(screen.getByLabelText("Data de encerramento"), {
+        target: { value: futureDateDisplay() },
+      });
+
+      if (format === "HYBRID") {
+        await user.type(
+          screen.getByLabelText("Link para o evento"),
+          "https://meet.google.com/hibrido",
+        );
+      }
+
+      const address = { ...VALID_ADDRESS, ...overrides };
+      for (const [label, value] of Object.entries(address)) {
+        await user.type(screen.getByLabelText(label), value);
+      }
+
+      await user.click(screen.getByRole("button", { name: /Criar ação/i }));
+    }
+
+    it.each(["IN_PERSON", "HYBRID"] as const)(
+      "blocks an unknown state for a %s action without calling the API",
+      async (format) => {
+        const onCreate = spyOnCreate();
+        const { user } = render(
+          <ActionRegister
+            isOpen={true}
+            onClose={vi.fn()}
+            onSuccess={vi.fn()}
+          />,
+        );
+
+        await submitInPersonWith(user, format, { Estado: "XX" });
+
+        expect(
+          await screen.findByText("Informe uma UF válida (ex.: AL)."),
+        ).toBeInTheDocument();
+        expect(onCreate).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ["Logradouro", "Informe o logradouro."],
+      ["Bairro", "Informe o bairro."],
+      ["Cidade", "Informe a cidade."],
+    ] as const)("blocks a %s made only of spaces", async (label, message) => {
+      const onCreate = spyOnCreate();
+      const { user } = render(
+        <ActionRegister isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />,
+      );
+
+      await submitInPersonWith(user, "IN_PERSON", { [label]: "   " });
+
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(onCreate).not.toHaveBeenCalled();
+    });
+  });
+
   describe("switching the format", () => {
     it.each(["IN_PERSON", "HYBRID"])(
       "creates an online action after %s was chosen, without the address",

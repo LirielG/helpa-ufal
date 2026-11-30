@@ -41,13 +41,19 @@ import {
 } from "../../../components/Modal";
 import { timeSchema } from "../../../validators/time";
 import { formatISODate } from "../../../utils/dateField";
+import { isBrazilianState } from "../../address/brazilianStates";
 
+// Same rules as the API's AddressSchema, so the form never sends an address
+// the API would answer with a 400.
 const addressSchema = z.object({
-  addressLine: z.string().min(1, "Informe o logradouro."),
-  district: z.string().min(1, "Informe o bairro."),
+  addressLine: z.string().trim().min(1, "Informe o logradouro."),
+  district: z.string().trim().min(1, "Informe o bairro."),
   zipCode: z.string().regex(/^\d{5}-?\d{3}$/, "O CEP deve ter 8 dígitos."),
-  city: z.string().min(1, "Informe a cidade."),
-  state: z.string().length(2, "Informe uma UF válida (ex.: AL)."),
+  city: z.string().trim().min(1, "Informe a cidade."),
+  state: z
+    .string()
+    .trim()
+    .refine(isBrazilianState, "Informe uma UF válida (ex.: AL)."),
 });
 
 const baseSchema = z.object({
