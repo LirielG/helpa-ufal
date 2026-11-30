@@ -12,7 +12,9 @@ import type {
   ModerationVerdict,
   ReportedActivity,
 } from "@/services/contracts/moderation";
-import bgDashboard from "@/assets/bg.svg";
+import { PageBackground } from "@/components/PageBackground";
+import { LoadingStatus } from "@/components/LoadingStatus";
+import { Skeleton } from "@/components/Skeleton";
 import { PageTitle } from "../components/PageTitle";
 
 /**
@@ -77,15 +79,7 @@ export function ModerationPage() {
   return (
     <>
       <PageTitle title="Denúncias" />
-      <div
-        className="w-full flex-1"
-        style={{
-          backgroundImage: `url(${bgDashboard})`,
-          backgroundPosition: "top center",
-          backgroundRepeat: "no-repeat",
-          backgroundSize: "cover",
-        }}
-      >
+      <PageBackground className="w-full flex-1">
         <div ref={containerRef} className="page-container py-8">
           <div className="bg-white rounded-2xl shadow-sm p-6 sm:p-8 space-y-6">
             <h1 className="text-2xl font-bold text-gray-900">
@@ -104,20 +98,19 @@ export function ModerationPage() {
                   panelId={panelId}
                 />
 
+                <LoadingStatus
+                  isLoading={isLoading}
+                  message="Carregando ações denunciadas…"
+                />
+
                 <div
                   id={panelId}
                   role="tabpanel"
                   aria-labelledby={`moderation-tab-${tab}`}
+                  aria-busy={isLoading}
                   className="space-y-6"
                 >
-                  {isLoading && (
-                    <p
-                      className="text-gray-500 text-center py-12"
-                      role="status"
-                    >
-                      Carregando ações denunciadas…
-                    </p>
-                  )}
+                  {isLoading && <ReportedActivitiesSkeleton />}
 
                   {!isLoading && error && (
                     <div className="space-y-4" role="alert">
@@ -163,7 +156,7 @@ export function ModerationPage() {
             )}
           </div>
         </div>
-      </div>
+      </PageBackground>
 
       {pendingDecision && (
         <ModerationDecisionModal
@@ -178,5 +171,29 @@ export function ModerationPage() {
         />
       )}
     </>
+  );
+}
+
+/** The card frame of ReportedActivityList, with a report row inside each. */
+function ReportedActivitiesSkeleton() {
+  return (
+    <ul aria-hidden="true" className="space-y-4">
+      {Array.from({ length: 3 }, (_, index) => (
+        <li
+          key={index}
+          className="rounded-xl border border-gray-300 bg-white p-5 shadow-xs space-y-4"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton radius="full" className="h-5 w-20" />
+          </div>
+          <Skeleton radius="lg" className="h-16 w-full" />
+          <div className="flex gap-2">
+            <Skeleton radius="lg" className="h-9 w-28" />
+            <Skeleton radius="lg" className="h-9 w-28" />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }

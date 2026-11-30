@@ -7,8 +7,9 @@ import {
   screen,
   signIn,
   submitLoginForm,
+  within,
 } from "@/test";
-import { DashboardShell } from "../DashboardShell";
+import { DashboardShell } from "@/features/dashboard/components/DashboardShell";
 
 function LoginProbe() {
   const location = useLocation();
@@ -29,7 +30,7 @@ function renderHeaderAt(route: string) {
   );
 }
 
-describe("DashboardHeader", () => {
+describe("SiteHeader", () => {
   describe("for a visitor", () => {
     it("shows the logo, navigation tabs, Entrar and Cadastrar-se, but no profile or Sair", () => {
       renderHeaderAt("/activity/act-1");
@@ -64,6 +65,33 @@ describe("DashboardHeader", () => {
       expect(
         screen.queryByRole("link", { name: "Denúncias" }),
       ).not.toBeInTheDocument();
+    });
+
+    it("lists Validar certificado third, before Ações, on desktop and in the mobile menu", async () => {
+      const { user } = renderHeaderAt("/activity/act-1");
+      const labelsOf = (nav: HTMLElement) =>
+        within(nav)
+          .getAllByRole("button")
+          .map((button) => button.textContent);
+      const expected = [
+        "Sobre o Projeto",
+        "Como Funciona",
+        "Validar certificado",
+        "Ações",
+      ];
+
+      expect(
+        labelsOf(
+          screen.getByRole("navigation", { name: "Navegação principal" }),
+        ),
+      ).toEqual(expected);
+
+      await user.click(
+        screen.getByRole("button", { name: "Menu de navegação" }),
+      );
+      expect(
+        labelsOf(screen.getByRole("navigation", { name: "Navegação mobile" })),
+      ).toEqual(expected);
     });
 
     it("sends Entrar to the login, remembering the current page", async () => {

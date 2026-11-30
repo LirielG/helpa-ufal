@@ -15,7 +15,9 @@ import type { UserProfile } from "../features/profile/types";
 import { useAuth } from "../hooks/useAuth";
 import { useAuthStore } from "../stores/authStore";
 import type { UpdateProfileRequest } from "../types";
-import bgDashboard from "../assets/bg.svg";
+import { PageBackground } from "@/components/PageBackground";
+import { LoadingStatus } from "@/components/LoadingStatus";
+import { Skeleton } from "@/components/Skeleton";
 import { PageTitle } from "../components/PageTitle";
 
 const PASSWORD_CHANGED_MESSAGE =
@@ -104,15 +106,7 @@ export function Profile() {
   return (
     <>
       <PageTitle title="Dados Pessoais" />
-      <div
-        className="w-full flex-1"
-        style={{
-          backgroundImage: `url(${bgDashboard})`,
-          backgroundPosition: "top center",
-          backgroundRepeat: "no-repeat",
-          backgroundSize: "cover",
-        }}
-      >
+      <PageBackground className="w-full flex-1">
         <div className="page-container py-6 md:py-8 space-y-6">
           <h1 className="flex items-center gap-3 text-2xl md:text-4xl font-bold text-[#00579A]">
             <span
@@ -124,36 +118,58 @@ export function Profile() {
             Dados Pessoais
           </h1>
 
-          {isLoading && (
-            <div
-              role="status"
-              className="flex items-center justify-center min-h-[40vh]"
-            >
-              <p className="text-gray-500 text-lg">Carregando...</p>
-            </div>
-          )}
+          <LoadingStatus isLoading={isLoading} message="Carregando..." />
 
-          {!isLoading && loadError && (
-            <div className="flex flex-col items-center justify-center gap-4 py-12 text-center">
-              <Alert type="error" message={loadError} />
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                onClick={handleRetry}
-              >
-                Tentar novamente
-              </Button>
-            </div>
-          )}
+          <div aria-busy={isLoading}>
+            {isLoading && <ProfileSkeleton />}
 
-          {!isLoading && !loadError && profile && (
-            <div className="bg-white rounded-2xl md:rounded-3xl shadow-md p-5 sm:p-8 md:p-10">
-              <PersonalDataForm user={profile} onSave={handleSave} />
+            {!isLoading && loadError && (
+              <div className="flex flex-col items-center justify-center gap-4 py-12 text-center">
+                <Alert type="error" message={loadError} />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  onClick={handleRetry}
+                >
+                  Tentar novamente
+                </Button>
+              </div>
+            )}
+
+            {!isLoading && !loadError && profile && (
+              <div className="bg-white rounded-2xl md:rounded-3xl shadow-md p-5 sm:p-8 md:p-10">
+                <PersonalDataForm user={profile} onSave={handleSave} />
+              </div>
+            )}
+          </div>
+        </div>
+      </PageBackground>
+    </>
+  );
+}
+
+/** PersonalDataForm's card: the avatar column beside the fields grid. */
+function ProfileSkeleton() {
+  return (
+    <div
+      aria-hidden="true"
+      className="bg-white rounded-2xl md:rounded-3xl shadow-md p-5 sm:p-8 md:p-10"
+    >
+      <div className="grid grid-cols-1 md:grid-cols-[auto_minmax(0,1fr)] gap-6 md:gap-x-12 items-start">
+        <div className="flex flex-col items-center md:items-start gap-6">
+          <Skeleton className="h-7 w-40" />
+          <Skeleton radius="full" className="size-28 md:size-44" />
+        </div>
+        <div className="min-w-0 grid grid-cols-1 lg:grid-cols-2 gap-x-10 gap-y-5">
+          {Array.from({ length: 6 }, (_, index) => (
+            <div key={index} className="flex flex-col gap-2">
+              <Skeleton className="h-4 w-28" />
+              <Skeleton radius="lg" className="h-11 w-full" />
             </div>
-          )}
+          ))}
         </div>
       </div>
-    </>
+    </div>
   );
 }

@@ -83,12 +83,6 @@ export const FILTER_OPTIONS = {
   status: ACTION_STATUS_OPTIONS,
 };
 
-export const HEADER_NAV_ITEMS = [
-  { id: "sobre", label: "Sobre o Projeto", path: "/" },
-  { id: "como-funciona", label: "Como Funciona", path: "/how-it-works" },
-  { id: "acoes", label: "Ações", path: "/dashboard" },
-] as const;
-
 /** Lets the header toggle name, with aria-controls, the region it collapses. */
 export const DESKTOP_SIDEBAR_ID = "dashboard-sidebar";
 

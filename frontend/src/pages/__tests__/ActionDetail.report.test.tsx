@@ -78,10 +78,11 @@ describe("ActionDetail report button", () => {
     );
     await user.click(screen.getByRole("button", { name: "Denunciar" }));
 
-    expect(await screen.findByText("Denúncia registrada")).toBeInTheDocument();
-
-    await user.click(screen.getByText("Fechar", { selector: "button" }));
-
+    expect(
+      await screen.findByText(
+        "Denúncia registrada. A equipe vai analisar a ação.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     const reportedButton = screen.getByRole("button", {
@@ -93,5 +94,41 @@ describe("ActionDetail report button", () => {
     await user.click(reportedButton);
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("shows the reported state on load when the detail says reportedByMe", async () => {
+    signIn({ id: "someone-else" });
+    server.use(
+      http.get(`${API}/activities/${ACTION_ID}`, () =>
+        HttpResponse.json(
+          makeActionDetail({
+            id: ACTION_ID,
+            authorId: "author-1",
+            reportedByMe: true,
+          }),
+        ),
+      ),
+    );
+    render(<ActionDetail />, {
+      route: `/activity/${ACTION_ID}`,
+      path: "/activity/:id",
+    });
+
+    const reportedButton = await screen.findByRole("button", {
+      name: "Ação denunciada",
+    });
+    expect(reportedButton).toHaveAttribute("aria-disabled", "true");
+    expect(
+      screen.queryByRole("button", { name: "Denunciar ação" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps the button as Denunciar ação when the detail says reportedByMe false", async () => {
+    signIn({ id: "someone-else" });
+    renderPage("author-1");
+
+    expect(
+      await screen.findByRole("button", { name: "Denunciar ação" }),
+    ).toBeEnabled();
   });
 });

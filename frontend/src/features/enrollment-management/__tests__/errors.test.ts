@@ -55,6 +55,16 @@ describe("resolveAttendanceError", () => {
     });
   });
 
+  it("hands a 410 ACTIVITY_REMOVED to the screen as a removal, not an error", () => {
+    expect(
+      resolveAttendanceError(
+        new ApiError(410, "Activity removed.", [], {
+          code: "ACTIVITY_REMOVED",
+        }),
+      ),
+    ).toEqual({ kind: "removed" });
+  });
+
   it("asks for a reload on 404", () => {
     expect(
       resolveAttendanceError(new ApiError(404, "Enrollment not found.")),

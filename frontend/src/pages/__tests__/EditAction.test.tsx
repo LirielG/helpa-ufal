@@ -14,6 +14,8 @@ import {
   server,
   waitFor,
   within,
+  expectLoadingSkeleton,
+  queryLoadingStatus,
 } from "@/test";
 import type { Activity, ActivityDetails } from "@/services/contracts/activity";
 import type { ActionAddressPayload } from "@/features/action-edit/types";
@@ -235,7 +237,7 @@ describe("EditAction", () => {
     await user.click(
       await screen.findByRole("button", { name: "Tentar novamente" }),
     );
-    expect(screen.getByText("Carregando...")).toBeInTheDocument();
+    expectLoadingSkeleton("Carregando...");
     expect(
       screen.queryByRole("button", { name: "Tentar novamente" }),
     ).not.toBeInTheDocument();
@@ -246,6 +248,19 @@ describe("EditAction", () => {
       screen.queryByRole("button", { name: "Tentar novamente" }),
     ).not.toBeInTheDocument();
     expect(calls).toBe(2);
+  });
+
+  // A live region inserted together with its text is often not announced.
+  it("keeps the same loading status mounted from loading to the loaded form", async () => {
+    mockAction();
+    renderEditAction();
+
+    const status = queryLoadingStatus("Carregando...");
+    expect(status).not.toBeNull();
+
+    expect(await screen.findByLabelText("Título")).toBeInTheDocument();
+    expect(status).toBeInTheDocument();
+    expect(status).toBeEmptyDOMElement();
   });
 
   it("loads the action from the API into the form", async () => {
@@ -269,6 +284,17 @@ describe("EditAction", () => {
     expect(screen.getByLabelText("Bairro")).toHaveValue(ADDRESS.district);
     expect(screen.getByLabelText("Cidade")).toHaveValue(ADDRESS.city);
     expect(screen.getByLabelText("Estado")).toHaveValue(ADDRESS.state);
+  });
+
+  // Same illustrated background as the action detail, so going from one to
+  // the other does not change the page behind the form.
+  it("draws the form over the illustrated background", async () => {
+    mockAction();
+
+    renderEditAction();
+    const title = await findTitleField();
+
+    expect(title.closest('[style*="bg.svg"]')).not.toBeNull();
   });
 
   it("shows the masked zip code and the local end date", async () => {
@@ -771,7 +797,7 @@ describe("EditAction", () => {
       await user.type(title, "Alfa editado");
       await user.click(screen.getByRole("link", { name: "Editar outra ação" }));
 
-      expect(await screen.findByText("Carregando...")).toBeInTheDocument();
+      await waitFor(() => expectLoadingSkeleton("Carregando..."));
       expect(
         screen.queryByRole("button", { name: "Salvar" }),
       ).not.toBeInTheDocument();

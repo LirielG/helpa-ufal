@@ -1,7 +1,6 @@
-import { useParams, Link } from "react-router";
+import { useParams } from "react-router";
 import { Footer } from "@/components/Footer";
-import { HomeLogoLink } from "@/components/HomeLogoLink";
-import helpaBlueLogo from "@/assets/helpa-logo-blue-text.svg";
+import { SiteHeader } from "@/components/SiteHeader";
 import { ValidationPanel } from "@/features/certificate-validation/components/ValidationPanel";
 import { PageTitle } from "@/components/PageTitle";
 
@@ -11,9 +10,9 @@ import { PageTitle } from "@/components/PageTitle";
  * address (`/validate`). Both paths are printed on issued PDFs, so they can
  * never change.
  *
- * The readers have no account and are checking someone else's document, so
- * the page shows nothing tied to a session and behaves the same for
- * visitors and signed-in users.
+ * The readers usually have no account and are checking someone else's
+ * document, so the validation itself behaves the same for visitors and
+ * signed-in users; only the site header follows the session.
  */
 export function CertificateValidation() {
   const { validationCode = "" } = useParams<{ validationCode: string }>();
@@ -24,20 +23,7 @@ export function CertificateValidation() {
   return (
     <div className="flex flex-col min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50">
       <PageTitle title="Validar certificado" />
-      <header className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
-          <HomeLogoLink
-            src={helpaBlueLogo}
-            imageClassName="h-10 md:h-12 w-auto"
-          />
-          <Link
-            to="/dashboard"
-            className="inline-flex items-center justify-center px-5 py-2.5 text-sm font-semibold text-white bg-[#00579A] hover:bg-[#00447a] rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A] focus-visible:ring-offset-2"
-          >
-            Explorar ações
-          </Link>
-        </div>
-      </header>
+      <SiteHeader />
 
       <main className="flex-1 py-12 px-4">
         <div className="max-w-2xl mx-auto space-y-6">

@@ -70,6 +70,20 @@ function renderPage() {
   );
 }
 
+// The page also keeps its loading status mounted, so the notice is told apart
+// from it by what it says.
+function findModerationNotice() {
+  return waitFor(() => {
+    const notice = screen
+      .getAllByRole("status")
+      .find((status) =>
+        status.textContent?.includes("removida pela moderação em"),
+      );
+    if (!notice) throw new Error("moderation notice not found");
+    return notice;
+  });
+}
+
 describe("ActionDetail of an action removed by moderation", () => {
   describe("to the public (410)", () => {
     it.each([
@@ -113,7 +127,7 @@ describe("ActionDetail of an action removed by moderation", () => {
         );
         renderPage();
 
-        const notice = await screen.findByRole("status");
+        const notice = await findModerationNotice();
         expect(notice).toHaveTextContent(
           "Esta ação foi removida pela moderação em 10/09/2026.",
         );
@@ -153,7 +167,7 @@ describe("ActionDetail of an action removed by moderation", () => {
       );
       renderPage();
 
-      const notice = await screen.findByRole("status");
+      const notice = await findModerationNotice();
       expect(notice).toHaveTextContent(
         "Esta ação foi removida pela moderação em 10/09/2026.",
       );
@@ -306,7 +320,7 @@ describe("ActionDetail of an action removed by moderation", () => {
         }),
       );
 
-      expect(await screen.findByRole("status")).toHaveTextContent(
+      expect(await findModerationNotice()).toHaveTextContent(
         "Justificativa: Ação viola as diretrizes.",
       );
       expect(

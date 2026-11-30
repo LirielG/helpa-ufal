@@ -78,6 +78,11 @@ export interface Activity extends ActivityHeader {
    * carries no recognized session, null when the user never enrolled.
    */
   enrollmentStatus?: EnrollmentStatus | null;
+  /**
+   * Whether the signed-in user already reported this activity. Always false
+   * for anonymous requests.
+   */
+  reportedByMe?: boolean;
 }
 
 /**
