@@ -76,7 +76,7 @@ examples:
             ]
           }
   - name: 422 - Invalid verification code
-    description: The e-mail has no account, the account has no pending code, or the code is wrong, expired, already used or blocked after 5 wrong attempts. Every case answers the same body.
+    description: The e-mail has no account, the account has no pending code, or the code is wrong, expired, already used or locked for 15 minutes after 5 wrong attempts. While locked, even the right code gets this answer. Every case answers the same body.
     request:
       url: "{{baseUrl}}/auth/verify-email"
       method: POST
@@ -150,7 +150,7 @@ docs: |-
 
   - The code is normalized first: separators (spaces, `-` and the Unicode dashes) are dropped, letters are uppercased, `O` reads as `0` and `I`/`L` as `1`.
   - The code is checked only against the pending verification code of the account with this `email`, after `trim` and lowercasing. A password reset code is never accepted here. The response body never tells whether the e-mail has an account.
-  - Each code accepts at most 5 wrong attempts; the 5th deletes it, and only `POST /auth/verify-email/resend` (or a login attempt with the right password) issues another one.
+  - Each code accepts at most 5 wrong attempts per window; the 5th locks it for 15 minutes instead of deleting it, and when the lock ends the code takes 5 new attempts until it expires. `POST /auth/verify-email/resend` replaces the code and clears the count and the lock.
   - No session is created: after confirming, sign in with `POST /auth/login`.
 
   Pagination, envelope and error format follow [api-conventions.md](../../api-conventions.md).

@@ -100,8 +100,11 @@ model UserCode {
   userId         String
   type           UserCodeType
   tokenHash      String
-  // Wrong guesses for this code; the row is deleted when it hits the limit.
+  // Wrong guesses for this code in the current window. Hitting the limit
+  // locks the code until lockedUntil and starts the count over, so a third
+  // party guessing delays the owner instead of destroying the code.
   failedAttempts Int          @default(0)
+  lockedUntil    DateTime?
   expiresAt      DateTime
   createdAt      DateTime     @default(now())
 

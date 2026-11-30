@@ -64,11 +64,23 @@ function wrongCode(code: string): string {
   return code === "ZZZZZZZZ" ? "YYYYYYYY" : "ZZZZZZZZ";
 }
 
-async function failedAttempts(userId: string): Promise<number | undefined> {
-  const stored = await prisma.userCode.findUnique({
+function storedCode(userId: string) {
+  return prisma.userCode.findUnique({
     where: { userId_type: { userId, type: "PASSWORD_RESET" } },
   });
-  return stored?.failedAttempts;
+}
+
+async function failedAttempts(userId: string): Promise<number | undefined> {
+  return (await storedCode(userId))?.failedAttempts;
+}
+
+const LOCK_MS = 15 * 60_000;
+
+function endLock(userId: string) {
+  return prisma.userCode.updateMany({
+    where: { userId, type: "PASSWORD_RESET" },
+    data: { lockedUntil: new Date(Date.now() - 1000) },
+  });
 }
 
 function login(email: string, password: string) {
@@ -345,16 +357,10 @@ describe("Password reset code bound to the account", () => {
     expect(await failedAttempts(user.id)).toBe(4);
   });
 
-  it("deletes the code on the fifth wrong one, summing both routes, until a new request", async () => {
-    for (let i = 0; i < 3; i++) {
+  async function guessWrong(times: number, url = verifyUrl) {
+    for (let i = 0; i < times; i++) {
       await request(app)
-        .post(verifyUrl)
-        .send({ email: user.email, code: wrongCode(code) })
-        .expect(422);
-    }
-    for (let i = 0; i < 2; i++) {
-      await request(app)
-        .post(resetUrl)
+        .post(url)
         .send({
           email: user.email,
           code: wrongCode(code),
@@ -362,15 +368,87 @@ describe("Password reset code bound to the account", () => {
         })
         .expect(422);
     }
+  }
 
-    expect(await failedAttempts(user.id)).toBeUndefined();
-    const blocked = await request(app)
+  it("locks the code for 15 minutes on the fifth wrong one, summing both routes, without deleting it", async () => {
+    const before = Date.now();
+    await guessWrong(3, verifyUrl);
+    await guessWrong(2, resetUrl);
+
+    const stored = await storedCode(user.id);
+    expect(stored?.failedAttempts).toBe(0);
+    expect(stored?.lockedUntil?.getTime()).toBeGreaterThanOrEqual(
+      before + LOCK_MS,
+    );
+    expect(stored?.lockedUntil?.getTime()).toBeLessThanOrEqual(
+      Date.now() + LOCK_MS,
+    );
+  });
+
+  it.each(routes)(
+    "%s rejects the right code with the same 422 while it is locked",
+    async (_label, url, extra) => {
+      await guessWrong(5);
+
+      const response = await request(app)
+        .post(url)
+        .send({ email: user.email, code, ...extra });
+
+      expect(response.status).toBe(422);
+      expect(response.body).toEqual(INVALID_CODE_BODY);
+    },
+  );
+
+  it("lets the owner reset with the same code once the lock set by someone else's guesses is over", async () => {
+    await guessWrong(5);
+    await endLock(user.id);
+
+    await request(app)
       .post(resetUrl)
-      .send({ email: user.email, code, newPassword: NEW_PASSWORD });
-    expect(blocked.status).toBe(422);
-    expect(blocked.body).toEqual(INVALID_CODE_BODY);
+      .send({ email: user.email, code, newPassword: NEW_PASSWORD })
+      .expect(204);
+    await login(user.email, NEW_PASSWORD).expect(200);
+  });
+
+  it("gives five new attempts after the lock, then locks again", async () => {
+    await guessWrong(5);
+    await endLock(user.id);
+
+    await guessWrong(4);
+    expect(await failedAttempts(user.id)).toBe(4);
+    await guessWrong(1);
+
+    const stored = await storedCode(user.id);
+    expect(stored?.failedAttempts).toBe(0);
+    expect(stored?.lockedUntil?.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  // With every guess reserving its attempt before comparing, a guess that
+  // arrives after the lock finds no attempt to take, so the counter the lock
+  // reset stays at zero.
+  it("tests at most five of ten concurrent wrong guesses", async () => {
+    const responses = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        request(app)
+          .post(verifyUrl)
+          .send({ email: user.email, code: wrongCode(code) }),
+      ),
+    );
+
+    expect(responses.every((r) => r.status === 422)).toBe(true);
+    const stored = await storedCode(user.id);
+    expect(stored?.failedAttempts).toBe(0);
+    expect(stored?.lockedUntil?.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it("clears the lock when a new code is requested", async () => {
+    await guessWrong(5);
 
     const fresh = await requestCode(user.email);
+
+    const stored = await storedCode(user.id);
+    expect(stored?.failedAttempts).toBe(0);
+    expect(stored?.lockedUntil).toBeNull();
     await request(app)
       .post(resetUrl)
       .send({ email: user.email, code: fresh, newPassword: NEW_PASSWORD })
@@ -593,5 +671,60 @@ describe("pending reset code and PATCH /users/me", () => {
         select: { type: true },
       }),
     ).toEqual([{ type: "EMAIL_VERIFICATION" }]);
+  });
+});
+
+describe("POST /auth/reset-password — e-mail confirmation", () => {
+  // A reset code reaches the account only through its inbox, so using it
+  // proves the e-mail as well as a verification code would.
+  it("confirms an unverified account, which then signs in without another code", async () => {
+    const { user } = await createStudent({ emailVerifiedAt: null });
+    await prisma.userCode.create({
+      data: {
+        userId: user.id,
+        type: "EMAIL_VERIFICATION",
+        tokenHash: hashUserCode("ABCDEFGH"),
+        expiresAt: new Date(Date.now() + 60 * 60_000),
+      },
+    });
+    const code = await requestCode(user.email);
+
+    await request(app)
+      .post(resetUrl)
+      .send({ email: user.email, code, newPassword: NEW_PASSWORD })
+      .expect(204);
+
+    const updated = await prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+    });
+    expect(updated.emailVerifiedAt).not.toBeNull();
+    expect(
+      await prisma.userCode.count({
+        where: { userId: user.id, type: "EMAIL_VERIFICATION" },
+      }),
+    ).toBe(0);
+    send.mockClear();
+    await login(user.email, NEW_PASSWORD).expect(200);
+    expect(send).not.toHaveBeenCalledWith(
+      user.email,
+      "emailVerificationCode",
+      expect.anything(),
+    );
+  });
+
+  it("keeps the confirmation date of an account already verified", async () => {
+    const verifiedAt = new Date("2026-01-15T10:00:00.000Z");
+    const { user } = await createStudent({ emailVerifiedAt: verifiedAt });
+    const code = await requestCode(user.email);
+
+    await request(app)
+      .post(resetUrl)
+      .send({ email: user.email, code, newPassword: NEW_PASSWORD })
+      .expect(204);
+
+    const updated = await prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+    });
+    expect(updated.emailVerifiedAt).toEqual(verifiedAt);
   });
 });

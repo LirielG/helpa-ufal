@@ -162,11 +162,16 @@ os três cabeçalhos são expostos pelo CORS para o frontend.
   contador por e-mail vale para qualquer endereço, com ou sem conta, então não revela quais
   estão cadastrados: ele protege a caixa de entrada contra spam e a cota diária do provedor.
 - Além das quotas, o código de redefinição só vale junto com o e-mail da conta, então cada
-  palpite testa uma conta só, e cada código aceita no máximo 5 tentativas erradas, somando
-  `POST /auth/forgot-password/verify` e `POST /auth/reset-password`. A 5ª apaga o código; só
-  um novo pedido gera outro. Todas as falhas respondem o mesmo `422 INVALID_RESET_CODE`.
-  O código de confirmação de e-mail segue a mesma regra em `POST /auth/verify-email`,
-  com `422 INVALID_VERIFICATION_CODE`.
+  palpite testa uma conta só, e cada código aceita no máximo 5 tentativas erradas por janela,
+  somando `POST /auth/forgot-password/verify` e `POST /auth/reset-password`. A 5ª bloqueia o
+  código por 15 minutos em vez de apagá-lo, para que quem só conhece o e-mail não destrua o
+  código do dono: no pior caso, ele espera e usa o mesmo código. Quando o bloqueio termina, o
+  código volta a aceitar 5 tentativas até expirar, o que limita cada código de redefinição a
+  cerca de 10 palpites. Um novo pedido troca o código e zera o contador e o bloqueio. Todas as
+  falhas, inclusive o código certo durante o bloqueio, respondem o mesmo
+  `422 INVALID_RESET_CODE`. O código de confirmação de e-mail segue a mesma regra em
+  `POST /auth/verify-email`, com `422 INVALID_VERIFICATION_CODE`; com o TTL de 24 horas, ele
+  aceita até cerca de 480 palpites, ainda longe das 2⁴⁰ combinações.
 - `OPTIONS` não consome quota. As demais requisições contam, inclusive as que
   respondem erro. Ao esgotar a quota da instância, todos os clientes recebem `429`
   nas requisições seguintes até o contador reiniciar.

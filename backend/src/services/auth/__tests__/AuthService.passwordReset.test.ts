@@ -49,7 +49,7 @@ function setup() {
     findValid: vi.fn().mockResolvedValue(PENDING_CODE),
     reserveAttempt: vi.fn().mockResolvedValue(true),
     releaseAttempt: vi.fn().mockResolvedValue(undefined),
-    deleteIfExhausted: vi.fn().mockResolvedValue(undefined),
+    lockIfExhausted: vi.fn().mockResolvedValue(undefined),
     resetPassword: vi.fn().mockResolvedValue(USER),
   };
   const emailService = { send: vi.fn().mockResolvedValue(undefined) };
@@ -192,12 +192,13 @@ describe("AuthService.verifyResetCode", () => {
       PENDING_CODE.id,
       PENDING_CODE.tokenHash,
       5,
+      expect.any(Date),
     );
     expect(userCodeRepository.releaseAttempt).toHaveBeenCalledWith(
       PENDING_CODE.id,
       PENDING_CODE.tokenHash,
     );
-    expect(userCodeRepository.deleteIfExhausted).not.toHaveBeenCalled();
+    expect(userCodeRepository.lockIfExhausted).not.toHaveBeenCalled();
   });
 
   it("rejects the right code with 422 when no attempt is left", async () => {
@@ -248,13 +249,39 @@ describe("AuthService.verifyResetCode", () => {
       PENDING_CODE.id,
       PENDING_CODE.tokenHash,
       5,
+      expect.any(Date),
     );
-    expect(userCodeRepository.deleteIfExhausted).toHaveBeenCalledWith(
+    expect(userCodeRepository.lockIfExhausted).toHaveBeenCalledWith(
       PENDING_CODE.id,
       PENDING_CODE.tokenHash,
       5,
+      expect.any(Date),
     );
     expect(userCodeRepository.releaseAttempt).not.toHaveBeenCalled();
+  });
+
+  it("reserves against the current time and locks the code until 15 minutes later", async () => {
+    vi.useFakeTimers();
+    const now = new Date("2026-11-30T12:00:00.000Z");
+    vi.setSystemTime(now);
+    const { service, userCodeRepository } = setup();
+
+    await captureError(
+      service.verifyResetCode({ email: "maria@ufal.br", code: WRONG_CODE }),
+    );
+
+    expect(userCodeRepository.reserveAttempt).toHaveBeenCalledWith(
+      PENDING_CODE.id,
+      PENDING_CODE.tokenHash,
+      5,
+      now,
+    );
+    expect(userCodeRepository.lockIfExhausted).toHaveBeenCalledWith(
+      PENDING_CODE.id,
+      PENDING_CODE.tokenHash,
+      5,
+      new Date("2026-11-30T12:15:00.000Z"),
+    );
   });
 });
 
@@ -305,10 +332,11 @@ describe("AuthService.resetPassword", () => {
         }),
       ),
     );
-    expect(userCodeRepository.deleteIfExhausted).toHaveBeenCalledWith(
+    expect(userCodeRepository.lockIfExhausted).toHaveBeenCalledWith(
       PENDING_CODE.id,
       PENDING_CODE.tokenHash,
       5,
+      expect.any(Date),
     );
     expect(hash).not.toHaveBeenCalled();
     expect(userCodeRepository.resetPassword).not.toHaveBeenCalled();

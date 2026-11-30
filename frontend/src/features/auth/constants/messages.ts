@@ -22,7 +22,8 @@ export const FORGOT_PASSWORD_SUCCESS_MESSAGE =
 export const RESET_PASSWORD_SUCCESS_MESSAGE =
   "Senha redefinida. Entre com a nova senha.";
 
-export const INVALID_RESET_CODE_MESSAGE = "Código inválido ou expirado.";
+export const INVALID_RESET_CODE_MESSAGE =
+  "Código inválido ou expirado. Peça um novo código ou, se errou várias vezes, aguarde 15 minutos.";
 
 export const TOO_MANY_REQUESTS_MESSAGE =
   "Muitas tentativas. Aguarde alguns minutos e tente novamente.";
@@ -36,7 +37,7 @@ export const VERIFY_EMAIL_LOGIN_NOTICE =
 export const EMAIL_VERIFIED_MESSAGE = "E-mail confirmado. Agora é só entrar.";
 
 export const INVALID_VERIFICATION_CODE_MESSAGE =
-  "Código inválido ou expirado. Peça um novo código.";
+  "Código inválido ou expirado. Peça um novo código ou, se errou várias vezes, aguarde 15 minutos.";
 
 export const VERIFICATION_CODE_RESENT_MESSAGE =
   "Enviamos um novo código. Confira também a caixa de spam.";
