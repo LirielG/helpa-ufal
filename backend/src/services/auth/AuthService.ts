@@ -42,9 +42,14 @@ type Props = {
 const RESET_CODE_TTL_MS = 30 * 60_000;
 // Longer than the reset code: the e-mail may be opened well after sign-up.
 const VERIFICATION_CODE_TTL_MS = 24 * 60 * 60_000;
-// With 40 bits, five guesses per code leave an attacker no real chance even
+// With 40 bits, five guesses per window leave an attacker no real chance even
 // across many IPs, and still forgive a few typos.
 const MAX_FAILED_CODE_ATTEMPTS = 5;
+// Locking instead of deleting keeps someone who only knows the e-mail from
+// destroying the owner's code: the owner waits, then uses the same code. The
+// windows that fit in each TTL cap the guesses at about 10 per reset code
+// and 480 per verification code, still far from 2^40.
+const CODE_LOCK_MS = 15 * 60_000;
 
 type InvalidCodeErrorCode = "INVALID_RESET_CODE" | "INVALID_VERIFICATION_CODE";
 
@@ -307,10 +312,10 @@ class AuthService implements IAuthService {
   // The code is matched only against the pending code of that type of the
   // account with that e-mail, so a guess tests a single account. The attempt
   // is taken before comparing, so guesses in flight already count and
-  // concurrent requests cannot test more than MAX_FAILED_CODE_ATTEMPTS codes;
-  // a right guess gives its attempt back. A wrong guess that took the last
-  // attempt may also delete the code under a right guess still in flight,
-  // which then fails too: on a race the limit wins.
+  // concurrent requests cannot test more than MAX_FAILED_CODE_ATTEMPTS codes
+  // per lock window; a right guess gives its attempt back. While the code is
+  // locked, even the right code gets the same error, so the answer never
+  // tells whether the e-mail has an account.
   private async _checkCode(
     email: string,
     code: string,
@@ -331,6 +336,7 @@ class AuthService implements IAuthService {
       pending.id,
       pending.tokenHash,
       MAX_FAILED_CODE_ATTEMPTS,
+      new Date(),
     );
     if (!reserved) throw invalidCode();
 
@@ -339,10 +345,11 @@ class AuthService implements IAuthService {
       Buffer.from(hashUserCode(code), "hex"),
     );
     if (!isMatch) {
-      await this._userCodeRepository.deleteIfExhausted(
+      await this._userCodeRepository.lockIfExhausted(
         pending.id,
         pending.tokenHash,
         MAX_FAILED_CODE_ATTEMPTS,
+        new Date(Date.now() + CODE_LOCK_MS),
       );
       throw invalidCode();
     }

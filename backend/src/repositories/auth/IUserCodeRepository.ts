@@ -14,7 +14,7 @@ export type PendingUserCode = {
 
 export interface IUserCodeRepository {
   // Replaces the user's pending code of that type, if any, and clears its
-  // failed attempts.
+  // failed attempts and lock.
   save(data: SaveUserCodeData): Promise<void>;
   // The user's unexpired code of that type, or null.
   findValid(
@@ -22,20 +22,24 @@ export interface IUserCodeRepository {
     type: UserCodeType,
     now: Date,
   ): Promise<PendingUserCode | null>;
-  // Takes one of the code's attempts, atomically. Returns false when all
-  // maxAttempts are taken or the code was replaced in the meantime.
+  // Takes one of the code's attempts, atomically. Returns false when the code
+  // is locked at now, all maxAttempts are taken, or the code was replaced in
+  // the meantime.
   reserveAttempt(
     id: string,
     tokenHash: string,
     maxAttempts: number,
+    now: Date,
   ): Promise<boolean>;
   // Gives back an attempt taken by a right guess.
   releaseAttempt(id: string, tokenHash: string): Promise<void>;
-  // Deletes the code once all maxAttempts are taken.
-  deleteIfExhausted(
+  // Once all maxAttempts are taken, locks the code until lockedUntil and
+  // clears its attempts for the window that follows.
+  lockIfExhausted(
     id: string,
     tokenHash: string,
     maxAttempts: number,
+    lockedUntil: Date,
   ): Promise<void>;
   // Consumes a valid password reset code and sets the new password in one
   // transaction. Returns null when the code is expired, used or replaced.

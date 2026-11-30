@@ -59,7 +59,7 @@ function setup(user: User | null = UNVERIFIED) {
     findValid: vi.fn().mockResolvedValue(PENDING_CODE),
     reserveAttempt: vi.fn().mockResolvedValue(true),
     releaseAttempt: vi.fn().mockResolvedValue(undefined),
-    deleteIfExhausted: vi.fn().mockResolvedValue(undefined),
+    lockIfExhausted: vi.fn().mockResolvedValue(undefined),
     resetPassword: vi.fn(),
     verifyEmail: vi.fn().mockResolvedValue(VERIFIED),
   };
@@ -315,8 +315,9 @@ describe("AuthService.verifyEmail", () => {
       PENDING_CODE.id,
       PENDING_CODE.tokenHash,
       5,
+      expect.any(Date),
     );
-    expect(userCodeRepository.deleteIfExhausted).toHaveBeenCalled();
+    expect(userCodeRepository.lockIfExhausted).toHaveBeenCalled();
     expect(userCodeRepository.verifyEmail).not.toHaveBeenCalled();
   });
 

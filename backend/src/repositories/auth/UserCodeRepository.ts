@@ -32,6 +32,7 @@ class UserCodeRepository implements IUserCodeRepository {
         tokenHash,
         expiresAt,
         failedAttempts: 0,
+        lockedUntil: null,
         createdAt: new Date(),
       },
     });
@@ -49,16 +50,23 @@ class UserCodeRepository implements IUserCodeRepository {
   }
 
   // The WHERE is re-checked under the row lock, so concurrent guesses cannot
-  // take more than maxAttempts between them. Filtering by tokenHash keeps a
-  // guess against a replaced code from counting against the new one, since
-  // the upsert in save keeps the row id.
+  // take more than maxAttempts between them, and none gets in once
+  // lockIfExhausted has set the lock. Filtering by tokenHash keeps a guess
+  // against a replaced code from counting against the new one, since the
+  // upsert in save keeps the row id.
   public async reserveAttempt(
     id: string,
     tokenHash: string,
     maxAttempts: number,
+    now: Date,
   ): Promise<boolean> {
     const { count } = await this._prisma.userCode.updateMany({
-      where: { id, tokenHash, failedAttempts: { lt: maxAttempts } },
+      where: {
+        id,
+        tokenHash,
+        failedAttempts: { lt: maxAttempts },
+        OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }],
+      },
       data: { failedAttempts: { increment: 1 } },
     });
     return count > 0;
@@ -71,13 +79,17 @@ class UserCodeRepository implements IUserCodeRepository {
     });
   }
 
-  public async deleteIfExhausted(
+  // Clearing the attempts here, while the lock still holds them off, means
+  // reserveAttempt needs no special case for a lock that has ended.
+  public async lockIfExhausted(
     id: string,
     tokenHash: string,
     maxAttempts: number,
+    lockedUntil: Date,
   ): Promise<void> {
-    await this._prisma.userCode.deleteMany({
+    await this._prisma.userCode.updateMany({
       where: { id, tokenHash, failedAttempts: { gte: maxAttempts } },
+      data: { failedAttempts: 0, lockedUntil },
     });
   }
 

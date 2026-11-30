@@ -239,7 +239,7 @@ describe("POST /auth/verify-email", () => {
     expect(user.emailVerifiedAt).toBeNull();
   });
 
-  it("deletes the code after five wrong attempts", async () => {
+  it("locks the code after five wrong attempts and accepts it once the lock is over", async () => {
     const email = await register();
     const code = lastSentCode(email);
     const wrong = code === "ZZZZZZZZ" ? "YYYYYYYY" : "ZZZZZZZZ";
@@ -248,7 +248,20 @@ describe("POST /auth/verify-email", () => {
       await verify(email, wrong).expect(422);
     }
 
-    await verify(email, code).expect(422);
+    const locked = await verify(email, code);
+    expect(locked.status).toBe(422);
+    expect(locked.body).toEqual(INVALID_CODE_BODY);
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+    const stored = await prisma.userCode.findUniqueOrThrow({
+      where: { userId_type: { userId: user.id, type: "EMAIL_VERIFICATION" } },
+    });
+    expect(stored.lockedUntil?.getTime()).toBeGreaterThan(Date.now());
+
+    await prisma.userCode.update({
+      where: { id: stored.id },
+      data: { lockedUntil: new Date(Date.now() - 1000) },
+    });
+    await verify(email, code).expect(204);
   });
 
   it("does not accept a password reset code", async () => {
