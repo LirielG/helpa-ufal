@@ -5,7 +5,6 @@ import { useLocation, useNavigate } from "react-router";
 import { HeaderLogo } from "@/components/HeaderLogo";
 import { HeaderNavMenu, HeaderNavTabs } from "@/components/HeaderNav";
 import { useAuth } from "@/hooks/useAuth";
-import { useAuthStore } from "@/stores/authStore";
 import type { ReturnToState } from "@/routes/GuestRoute";
 import {
   DESKTOP_SIDEBAR_ID,
@@ -27,8 +26,7 @@ export function SiteHeader({
 }: SiteHeaderProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, isAuthenticated } = useAuth();
-  const isSessionVerified = useAuthStore((state) => state.isSessionVerified);
+  const { isAuthenticated } = useAuth();
   const [mobileGuestMenuOpen, setMobileGuestMenuOpen] = useState(false);
 
   const goToLogin = () =>
@@ -38,40 +36,6 @@ export function SiteHeader({
     navigate("/register", {
       state: { from: location } satisfies ReturnToState,
     });
-
-  const isVerifyingInitialSession =
-    !isSessionVerified &&
-    user === null &&
-    localStorage.getItem("help_auth_token") !== null;
-
-  if (isVerifyingInitialSession) {
-    return (
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-40 h-16 md:h-20 flex items-center">
-        {/* Same row as the signed-in header below, so the logo stays put when the check confirms the session. */}
-        <div className="w-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            {/* Hold the menu buttons' space, where the signed-in header shows them before the logo. */}
-            {onToggleSidebar && (
-              <span aria-hidden="true" className="lg:hidden p-2">
-                <span className="block size-6" />
-              </span>
-            )}
-            {onToggleDesktopSidebar && (
-              <span aria-hidden="true" className="hidden lg:inline-flex p-2">
-                <span className="block size-6" />
-              </span>
-            )}
-            <HeaderLogo />
-          </div>
-          <div
-            role="status"
-            aria-label="Verificando sessão"
-            className="h-8 w-28 rounded-lg bg-gray-200 animate-pulse"
-          />
-        </div>
-      </header>
-    );
-  }
 
   if (isAuthenticated) {
     return (
