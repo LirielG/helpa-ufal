@@ -122,24 +122,57 @@ const BaseEnvSchema = z.object({
   // Kept apart from SMTP_USER: providers such as Brevo log in with an
   // internal address, while the sender must be a verified one.
   MAIL_FROM: z.string().min(1).optional(),
+  // OAuth2 credentials for the Gmail API, which sends over HTTPS for hosts
+  // that block outbound SMTP ports. All three or none; when set, they replace
+  // SMTP. The refresh token needs the gmail.send scope.
+  GMAIL_CLIENT_ID: z.string().min(1).optional(),
+  GMAIL_CLIENT_SECRET: z.string().min(1).optional(),
+  GMAIL_REFRESH_TOKEN: z.string().min(1).optional(),
 });
 
-const PRODUCTION_MAIL_VARIABLES = [
+const GMAIL_VARIABLES = [
+  "GMAIL_CLIENT_ID",
+  "GMAIL_CLIENT_SECRET",
+  "GMAIL_REFRESH_TOKEN",
+] as const;
+
+const PRODUCTION_SMTP_VARIABLES = [
   "SMTP_HOST",
   "SMTP_USER",
   "SMTP_PASS",
-  "MAIL_FROM",
 ] as const;
 
 export const EnvSchema = BaseEnvSchema.superRefine((value, ctx) => {
+  // A partial set would silently fall back to SMTP, so it is refused instead.
+  const missingGmail = GMAIL_VARIABLES.filter((v) => value[v] === undefined);
+  const usesGmail = missingGmail.length === 0;
+  if (!usesGmail && missingGmail.length < GMAIL_VARIABLES.length) {
+    for (const variable of missingGmail) {
+      ctx.addIssue({
+        code: "custom",
+        path: [variable],
+        message: `${variable} is required when any GMAIL_* variable is set.`,
+      });
+    }
+  }
+
   if (value.NODE_ENV !== "production") return;
 
-  for (const variable of PRODUCTION_MAIL_VARIABLES) {
+  if (value.MAIL_FROM === undefined) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["MAIL_FROM"],
+      message: "MAIL_FROM is required when NODE_ENV=production.",
+    });
+  }
+
+  const requiredSmtpVariables = usesGmail ? [] : PRODUCTION_SMTP_VARIABLES;
+  for (const variable of requiredSmtpVariables) {
     if (value[variable] === undefined) {
       ctx.addIssue({
         code: "custom",
         path: [variable],
-        message: `${variable} is required when NODE_ENV=production.`,
+        message: `${variable} is required when NODE_ENV=production without the GMAIL_* variables.`,
       });
     }
   }

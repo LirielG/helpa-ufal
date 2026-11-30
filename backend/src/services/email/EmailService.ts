@@ -5,6 +5,8 @@ import {
   type EmailTemplateCode,
   type EmailTemplateVars,
 } from "@/services/email/templates/index.js";
+import { env } from "@/config/env.js";
+import GmailApiTransport from "@/services/email/transport/GmailApiTransport.js";
 import type { IEmailTransport } from "@/services/email/transport/IEmailTransport.js";
 import NodemailerTransport from "@/services/email/transport/NodemailerTransport.js";
 
@@ -12,11 +14,33 @@ type Props = {
   transport?: IEmailTransport;
 };
 
+function createDefaultTransport(): IEmailTransport {
+  const {
+    GMAIL_CLIENT_ID: clientId,
+    GMAIL_CLIENT_SECRET: clientSecret,
+    GMAIL_REFRESH_TOKEN: refreshToken,
+  } = env;
+  // The schema rejects a partial set, so one defined means all three are.
+  if (
+    clientId !== undefined &&
+    clientSecret !== undefined &&
+    refreshToken !== undefined
+  ) {
+    return new GmailApiTransport({
+      clientId,
+      clientSecret,
+      refreshToken,
+      from: env.MAIL_FROM,
+    });
+  }
+  return new NodemailerTransport();
+}
+
 class EmailService implements IEmailService {
   private _transport: IEmailTransport;
 
   constructor(props?: Props) {
-    this._transport = props?.transport ?? new NodemailerTransport();
+    this._transport = props?.transport ?? createDefaultTransport();
   }
 
   // Rejects when delivery fails; callers decide whether to wait or just log.
