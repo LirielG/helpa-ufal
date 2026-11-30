@@ -83,12 +83,21 @@ export const ForgotPasswordSchema = z.object({
 export type ForgotPasswordFields = z.infer<typeof ForgotPasswordSchema>;
 
 // Normalization (case, hyphens, O/0, I/L/1) is performed by the backend.
+const codeField = z.string().trim().min(1, "Código é obrigatório");
+
 export const VerifyResetCodeSchema = z.object({
   email: resetEmailField,
-  code: z.string().trim().min(1, "Código é obrigatório"),
+  code: codeField,
 });
 
 export type VerifyResetCodeFields = z.infer<typeof VerifyResetCodeSchema>;
+
+export const VerifyEmailSchema = z.object({
+  email: resetEmailField,
+  code: codeField,
+});
+
+export type VerifyEmailFields = z.infer<typeof VerifyEmailSchema>;
 
 export const ResetPasswordSchema = z
   .object({

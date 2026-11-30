@@ -12,6 +12,7 @@ import {
   signIn,
   submitLoginForm,
   submitStudentSignUpForm,
+  submitVerifyEmailForm,
   waitFor,
   within,
 } from "@/test";
@@ -163,6 +164,7 @@ describe("ActionDetail enrollment states", () => {
       }),
     );
     await submitStudentSignUpForm(user);
+    await submitVerifyEmailForm(user);
     await submitLoginForm(user);
 
     expect(
@@ -185,6 +187,7 @@ describe("ActionDetail enrollment states", () => {
       }),
     );
     await submitStudentSignUpForm(user);
+    await submitVerifyEmailForm(user);
     await submitLoginForm(user);
 
     expect(

@@ -8,6 +8,7 @@ import type { RegisterFields } from "@/validators/auth";
 import {
   INVALID_CREDENTIALS_MESSAGE,
   INVALID_RESET_CODE_MESSAGE,
+  INVALID_VERIFICATION_CODE_MESSAGE,
   LOGIN_GENERIC_ERROR_MESSAGE,
   PASSWORD_RESET_GENERIC_ERROR_MESSAGE,
   REGISTER_ALREADY_IN_USE_MESSAGE,
@@ -15,6 +16,7 @@ import {
   REGISTER_GENERIC_ERROR_MESSAGE,
   REGISTER_INVALID_DATA_MESSAGE,
   TOO_MANY_REQUESTS_MESSAGE,
+  VERIFY_EMAIL_GENERIC_ERROR_MESSAGE,
 } from "./constants/messages";
 
 // The API's `message` is English text for debugging, so the screens pick their
@@ -26,6 +28,15 @@ function isConflictField(field: unknown): field is RegisterConflictField {
   return (
     typeof field === "string" &&
     Object.hasOwn(REGISTER_FIELD_IN_USE_MESSAGES, field)
+  );
+}
+
+/** The API's answer to the right password of an account not yet confirmed. */
+export function isEmailNotVerified(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 403 &&
+    error.code === "EMAIL_NOT_VERIFIED"
   );
 }
 
@@ -102,4 +113,27 @@ export function getResetPasswordError(
   }
 
   return { kind: "alert", message: getForgotPasswordErrorMessage(error) };
+}
+
+export type VerifyEmailErrorResult = ResetPasswordErrorResult;
+
+export function getVerifyEmailErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) return VERIFY_EMAIL_GENERIC_ERROR_MESSAGE;
+  if (isConnectionFailure(error)) return CONNECTION_ERROR_MESSAGE;
+  if (error.status === 429) return TOO_MANY_REQUESTS_MESSAGE;
+
+  return VERIFY_EMAIL_GENERIC_ERROR_MESSAGE;
+}
+
+export function getVerifyEmailError(error: unknown): VerifyEmailErrorResult {
+  if (
+    error instanceof ApiError &&
+    ((error.status === 422 && error.code === "INVALID_VERIFICATION_CODE") ||
+      (error.status === 400 &&
+        error.errors.some((item) => item.field === "code")))
+  ) {
+    return { kind: "invalidCode", message: INVALID_VERIFICATION_CODE_MESSAGE };
+  }
+
+  return { kind: "alert", message: getVerifyEmailErrorMessage(error) };
 }

@@ -80,6 +80,14 @@ function readErrorMessage(payload: ErrorPayload): string {
   return CONNECTION_ERROR_MESSAGE;
 }
 
+// The API sends the delay in seconds; the HTTP-date form is not used by it,
+// so anything other than a non-negative integer is ignored.
+function readRetryAfter(response: Response): number | undefined {
+  const value = response.headers.get("Retry-After");
+  if (value === null || !/^\d+$/.test(value.trim())) return undefined;
+  return Number(value);
+}
+
 async function toApiError(response: Response): Promise<ApiError> {
   if (response.status >= 500) {
     return new ApiError(response.status, CONNECTION_ERROR_MESSAGE);
@@ -97,6 +105,7 @@ async function toApiError(response: Response): Promise<ApiError> {
         payload.details && typeof payload.details === "object"
           ? (payload.details as Record<string, unknown>)
           : undefined,
+      retryAfterSeconds: readRetryAfter(response),
     },
   );
 }

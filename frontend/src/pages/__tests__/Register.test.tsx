@@ -5,20 +5,22 @@ import type { UserEvent } from "@testing-library/user-event";
 import { render, screen, within, http, HttpResponse, server } from "@/test";
 import { makeUser } from "@/test";
 import { config } from "@/config";
-import { REGISTER_SUCCESS_MESSAGE } from "@/features/auth/constants/messages";
 import { GuestRoute } from "@/routes/GuestRoute";
 import { useAuthStore } from "@/stores/authStore";
 import { FULL_NAME_MAX_LENGTH } from "@/validators/limits";
 import { Login } from "../Login";
+import { VerifyEmail } from "../VerifyEmail";
 import { Register } from "../Register";
 
 const REGISTER_URL = `${config.apiUrl}/auth/register`;
+const VERIFY_EMAIL_TEXT =
+  "Enviamos um código para jessica@ufal.br. Ele vale por 24 horas.";
 
 /**
- * Renders <Register/> at "/register" with the real login screen to land on
- * after success, so the notice the sign-up hands over is asserted where the
- * visitor actually reads it. `GuestRoute` wraps both because a sign-up must
- * leave the visitor signed out.
+ * Renders <Register/> at "/register" with the real code screen to land on
+ * after success, so the e-mail the sign-up hands over is asserted where the
+ * visitor actually reads it. `GuestRoute` wraps every screen because a
+ * sign-up must leave the visitor signed out.
  */
 function renderRegisterPage() {
   return render(
@@ -36,6 +38,14 @@ function renderRegisterPage() {
         element={
           <GuestRoute>
             <Login />
+          </GuestRoute>
+        }
+      />
+      <Route
+        path="/verify-email"
+        element={
+          <GuestRoute>
+            <VerifyEmail />
           </GuestRoute>
         }
       />
@@ -321,7 +331,7 @@ describe("Register page", () => {
   });
 
   describe("submission", () => {
-    it("sends the expected payload for a student and redirects to /login", async () => {
+    it("sends the expected payload for a student and leads to the code screen with that e-mail", async () => {
       let capturedBody: unknown;
       server.use(
         http.post(REGISTER_URL, async ({ request }) => {
@@ -335,9 +345,7 @@ describe("Register page", () => {
       await fillCommonFields(user);
       await user.click(screen.getByRole("button", { name: "Criar conta" }));
 
-      expect(
-        await screen.findByText(REGISTER_SUCCESS_MESSAGE),
-      ).toBeInTheDocument();
+      expect(await screen.findByText(VERIFY_EMAIL_TEXT)).toBeInTheDocument();
       // Creating an account must not sign the visitor in.
       expect(useAuthStore.getState().user).toBeNull();
 
@@ -373,7 +381,9 @@ describe("Register page", () => {
       await user.click(screen.getByRole("button", { name: "Criar conta" }));
 
       expect(
-        await screen.findByText(REGISTER_SUCCESS_MESSAGE),
+        await screen.findByText(
+          "Enviamos um código para eduardo@ufal.br. Ele vale por 24 horas.",
+        ),
       ).toBeInTheDocument();
 
       expect(capturedBody).toMatchObject({
@@ -420,7 +430,7 @@ describe("Register page", () => {
         expect(await screen.findByText(fieldMessage)).toBeInTheDocument();
         expect(screen.queryByText(apiMessage)).toBeNull();
         expect(screen.queryByRole("alert")).toBeNull();
-        expect(screen.queryByText(REGISTER_SUCCESS_MESSAGE)).toBeNull();
+        expect(screen.queryByText(VERIFY_EMAIL_TEXT)).toBeNull();
         expect(
           screen.getByPlaceholderText("Digite seu nome completo"),
         ).toHaveValue("Jéssica Pereira da Silva");
@@ -524,9 +534,7 @@ describe("Register page", () => {
         await screen.findByRole("button", { name: "Carregando..." }),
       ).toBeInTheDocument();
 
-      expect(
-        await screen.findByText(REGISTER_SUCCESS_MESSAGE),
-      ).toBeInTheDocument();
+      expect(await screen.findByText(VERIFY_EMAIL_TEXT)).toBeInTheDocument();
     });
   });
 

@@ -4,7 +4,9 @@ import type {
   LoginResponse,
   RegisterRequest,
   RegisterResponse,
+  ResendVerificationEmailRequest,
   ResetPasswordRequest,
+  VerifyEmailRequest,
   VerifyResetCodeRequest,
 } from "../types";
 import type { UserProfile } from "../types/profile";
@@ -38,6 +40,14 @@ export const authService = {
 
   resetPassword(data: ResetPasswordRequest): Promise<void> {
     return api.post<void>("/auth/reset-password", data, AUTH_REQUEST);
+  },
+
+  verifyEmail(data: VerifyEmailRequest): Promise<void> {
+    return api.post<void>("/auth/verify-email", data, AUTH_REQUEST);
+  },
+
+  resendVerificationEmail(data: ResendVerificationEmailRequest): Promise<void> {
+    return api.post<void>("/auth/verify-email/resend", data, AUTH_REQUEST);
   },
 
   // Unlike the routes above, a 401 here does mean the session ended, so it

@@ -2,6 +2,7 @@ export { Login } from "./Login";
 export { Register } from "./Register";
 export { ForgotPassword } from "./ForgotPassword";
 export { ResetPassword } from "./ResetPassword";
+export { VerifyEmail } from "./VerifyEmail";
 export { Dashboard } from "./Dashboard";
 export { Home } from "./Home";
 export { ActionDetail } from "./ActionDetail";

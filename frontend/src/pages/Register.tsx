@@ -13,11 +13,11 @@ import { AuthShell } from "../features/auth/components/AuthShell";
 import { PasswordField } from "../features/auth/components/PasswordField";
 import PasswordGuidelines from "../features/auth/components/PasswordGuidelines";
 import { ProfileSelector } from "../features/auth/components/ProfileSelector";
-import { REGISTER_SUCCESS_MESSAGE } from "../features/auth/constants/messages";
 import { handleRegisterApiErrors } from "../features/auth/errors";
 import { PROFILE_OPTIONS } from "../features/auth/constants/profileOptions";
 import type { ProfileType } from "../features/auth/types";
 import type { ReturnToState } from "../routes/GuestRoute";
+import type { VerifyEmailRouteState } from "./VerifyEmail";
 import { PageTitle } from "../components/PageTitle";
 
 const defaultFields = {
@@ -83,10 +83,12 @@ export function Register() {
       return;
     }
 
-    navigate("/login", {
-      replace: true,
-      state: { ...returnTo, successMessage: REGISTER_SUCCESS_MESSAGE },
-    });
+    const verifyState: VerifyEmailRouteState = {
+      ...returnTo,
+      email: data.email,
+      reason: "signUp",
+    };
+    navigate("/verify-email", { replace: true, state: verifyState });
   };
 
   const selectProfile = (type: ProfileType) => {
@@ -250,8 +252,7 @@ export function Register() {
             </div>
           </div>
           {/* eslint-disable-next-line react-hooks/incompatible-library */}
-          <PasswordGuidelines password={watch("password") ?? ""} />        
-          
+          <PasswordGuidelines password={watch("password") ?? ""} />
         </div>
 
         <Button type="submit" size="lg" isLoading={isLoading} variant="primary">

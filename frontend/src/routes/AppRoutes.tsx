@@ -4,6 +4,7 @@ import {
   Register,
   ForgotPassword,
   ResetPassword,
+  VerifyEmail,
   Dashboard,
   Home,
   ActionDetail,
@@ -65,6 +66,14 @@ export function AppRoutes() {
           element={
             <GuestRoute>
               <ResetPassword />
+            </GuestRoute>
+          }
+        />
+        <Route
+          path="/verify-email"
+          element={
+            <GuestRoute>
+              <VerifyEmail />
             </GuestRoute>
           }
         />

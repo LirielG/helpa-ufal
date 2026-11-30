@@ -9,6 +9,7 @@ export type ApiValidationError = ValidationError & { code?: string };
 export type ApiErrorOptions = {
   code?: string;
   details?: Record<string, unknown>;
+  retryAfterSeconds?: number;
 };
 
 export class ApiError extends Error {
@@ -17,12 +18,14 @@ export class ApiError extends Error {
   /** Stable identifier from the error body; what the screen picks its text by. */
   readonly code?: string;
   readonly details?: Record<string, unknown>;
+  /** From the `Retry-After` header of a 429: how long until the quota resets. */
+  readonly retryAfterSeconds?: number;
 
   constructor(
     status: number,
     message: string,
     errors: ApiValidationError[] = [],
-    { code, details }: ApiErrorOptions = {},
+    { code, details, retryAfterSeconds }: ApiErrorOptions = {},
   ) {
     super(message);
     this.name = "ApiError";
@@ -30,6 +33,7 @@ export class ApiError extends Error {
     this.errors = errors;
     this.code = code;
     this.details = details;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
