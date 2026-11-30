@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "ibge:sync": "node scripts/sync-ibge-municipalities.mjs && prettier --write src/features/address/municipalities"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

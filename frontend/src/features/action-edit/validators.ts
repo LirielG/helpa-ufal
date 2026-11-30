@@ -9,37 +9,7 @@ import {
   validateWorkloadDuration,
 } from "../../validators/activity";
 import { timeSchema } from "../../validators/time";
-
-/** Same list the API validates `address.state` against. */
-const BRAZILIAN_STATES = [
-  "AC",
-  "AL",
-  "AP",
-  "AM",
-  "BA",
-  "CE",
-  "DF",
-  "ES",
-  "GO",
-  "MA",
-  "MT",
-  "MS",
-  "MG",
-  "PA",
-  "PB",
-  "PR",
-  "PE",
-  "PI",
-  "RJ",
-  "RN",
-  "RS",
-  "RO",
-  "RR",
-  "SC",
-  "SP",
-  "SE",
-  "TO",
-] as const;
+import { isBrazilianState } from "../address/brazilianStates";
 
 /** The screen masks the zip code, the API takes the eight digits raw. */
 const ZIP_CODE_PATTERN = /^\d{5}-?\d{3}$/;
@@ -129,12 +99,7 @@ const actionEditBaseSchema = z
       });
     }
 
-    if (
-      state &&
-      !BRAZILIAN_STATES.includes(
-        state.toUpperCase() as (typeof BRAZILIAN_STATES)[number],
-      )
-    ) {
+    if (state && !isBrazilianState(state)) {
       ctx.addIssue({
         code: "custom",
         message: "Informe uma UF válida (ex.: AL)",

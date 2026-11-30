@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, fireEvent, within } from "@/test";
 import { ActionRegister } from "../ActionForm";
 import { API, futureDateDisplay, http, HttpResponse, server } from "@/test";
 import type { UserEvent } from "@testing-library/user-event";
 import { ACTIVITY_TITLE_MAX_LENGTH } from "@/validators/limits";
+import * as municipalities from "@/features/address/municipalities";
 
 function getAreaField() {
   return screen.getByLabelText("Área de atuação");
@@ -61,6 +62,31 @@ async function fillStep1(
       screen.getByRole("heading", { name: "Conte-nos onde e quando será" }),
     ).toBeInTheDocument();
   });
+}
+
+/** The city is enabled once the cities of the chosen state are loaded. */
+async function waitForCities() {
+  await waitFor(() => expect(screen.getByLabelText("Cidade")).toBeEnabled());
+}
+
+/** The city is typed with a `<datalist>` of the state's municipalities. */
+function citySuggestions(): string[] {
+  const datalist = (screen.getByLabelText("Cidade") as HTMLInputElement).list;
+  if (!datalist) return [];
+
+  return within(datalist)
+    .queryAllByRole("option", { hidden: true })
+    .map((option) => (option as HTMLOptionElement).value);
+}
+
+async function chooseStateAndCity(
+  user: UserEvent,
+  state: string,
+  city: string,
+) {
+  await user.selectOptions(screen.getByLabelText("Estado"), state);
+  await waitForCities();
+  await user.type(screen.getByLabelText("Cidade"), city);
 }
 
 function getUrlField() {
@@ -801,8 +827,7 @@ describe("ActionRegister", () => {
     await user.type(screen.getByLabelText("Logradouro"), "Rua Dois, 100");
     await user.type(screen.getByLabelText("Bairro"), "Centro");
     await user.type(screen.getByLabelText("CEP"), "57300-000");
-    await user.type(screen.getByLabelText("Cidade"), "Arapiraca");
-    await user.type(screen.getByLabelText("Estado"), "al");
+    await chooseStateAndCity(user, "AL", "Arapiraca");
 
     await user.click(screen.getByRole("button", { name: /Criar ação/i }));
 
@@ -851,8 +876,7 @@ describe("ActionRegister", () => {
     await user.type(screen.getByLabelText("Logradouro"), "Av. Central");
     await user.type(screen.getByLabelText("Bairro"), "Bom Sucesso");
     await user.type(screen.getByLabelText("CEP"), "57309-005");
-    await user.type(screen.getByLabelText("Cidade"), "Arapiraca");
-    await user.type(screen.getByLabelText("Estado"), "AL");
+    await chooseStateAndCity(user, "AL", "Arapiraca");
 
     await user.click(screen.getByRole("button", { name: /Criar ação/i }));
 
@@ -871,6 +895,239 @@ describe("ActionRegister", () => {
         }),
       ),
     );
+  });
+
+  describe("address validation", () => {
+    async function goToInPersonStep(
+      user: UserEvent,
+      format: "IN_PERSON" | "HYBRID" = "IN_PERSON",
+    ) {
+      await fillStep1(user);
+      await user.selectOptions(
+        screen.getByLabelText("Formato da ação"),
+        format,
+      );
+
+      const numberInputs = screen.getAllByRole("spinbutton");
+      await user.type(numberInputs[0], "4");
+      await user.type(numberInputs[1], "30");
+      fireEvent.change(screen.getByLabelText("Data de início"), {
+        target: { value: futureDateDisplay() },
+      });
+      fireEvent.change(screen.getByLabelText("Data de encerramento"), {
+        target: { value: futureDateDisplay() },
+      });
+
+      if (format === "HYBRID") {
+        await user.type(
+          screen.getByLabelText("Link para o evento"),
+          "https://meet.google.com/hibrido",
+        );
+      }
+    }
+
+    async function submitWith(
+      user: UserEvent,
+      {
+        addressLine = "Rua Dois, 100",
+        district = "Centro",
+        zipCode = "57300-000",
+        state = "AL",
+        city = "Arapiraca",
+      }: Partial<Record<string, string>> = {},
+    ) {
+      await user.type(screen.getByLabelText("Logradouro"), addressLine);
+      await user.type(screen.getByLabelText("Bairro"), district);
+      await user.type(screen.getByLabelText("CEP"), zipCode);
+      if (state) await chooseStateAndCity(user, state, city);
+
+      await user.click(screen.getByRole("button", { name: /Criar ação/i }));
+    }
+
+    function renderForm() {
+      return render(
+        <ActionRegister isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />,
+      );
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it.each(["IN_PERSON", "HYBRID"] as const)(
+      "blocks a %s action without a state, without calling the API",
+      async (format) => {
+        const onCreate = spyOnCreate();
+        const { user } = renderForm();
+
+        await goToInPersonStep(user, format);
+        await submitWith(user, { state: "" });
+
+        expect(
+          await screen.findByText("Informe uma UF válida (ex.: AL)."),
+        ).toBeInTheDocument();
+        expect(onCreate).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ["addressLine", "Informe o logradouro."],
+      ["district", "Informe o bairro."],
+      ["city", "Informe a cidade."],
+    ] as const)("blocks a %s made only of spaces", async (field, message) => {
+      const onCreate = spyOnCreate();
+      const { user } = renderForm();
+
+      await goToInPersonStep(user);
+      await submitWith(user, { [field]: "   " });
+
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(onCreate).not.toHaveBeenCalled();
+    });
+
+    it("lists the 27 states and only the cities of the chosen one", async () => {
+      const { user } = renderForm();
+
+      await goToInPersonStep(user);
+
+      // The first option is the "Selecione o estado" placeholder.
+      expect(
+        within(screen.getByLabelText("Estado")).getAllByRole("option"),
+      ).toHaveLength(28);
+
+      await user.selectOptions(screen.getByLabelText("Estado"), "AL");
+      await waitForCities();
+
+      expect(citySuggestions()).toContain("Arapiraca");
+      expect(citySuggestions()).toContain("Maceió");
+      expect(citySuggestions()).not.toContain("Recife");
+    });
+
+    it("keeps the city disabled until a state is chosen and clears it on a state change", async () => {
+      const { user } = renderForm();
+
+      await goToInPersonStep(user);
+      expect(screen.getByLabelText("Cidade")).toBeDisabled();
+
+      await chooseStateAndCity(user, "AL", "Arapiraca");
+      expect(screen.getByLabelText("Cidade")).toHaveValue("Arapiraca");
+
+      await user.selectOptions(screen.getByLabelText("Estado"), "PE");
+      expect(screen.getByLabelText("Cidade")).toHaveValue("");
+      await waitForCities();
+      expect(citySuggestions()).toContain("Recife");
+    });
+
+    it("sends the IBGE spelling of a city typed without accents", async () => {
+      const onCreate = spyOnCreate();
+      const { user } = renderForm();
+
+      await goToInPersonStep(user);
+      await submitWith(user, { city: "maceio" });
+
+      await waitFor(() =>
+        expect(onCreate).toHaveBeenCalledWith(
+          expect.objectContaining({
+            address: expect.objectContaining({ city: "Maceió", state: "AL" }),
+          }),
+        ),
+      );
+    });
+
+    it("accepts a city typed without accents when Enter submits the form", async () => {
+      const onCreate = spyOnCreate();
+      const { user } = renderForm();
+
+      await goToInPersonStep(user);
+      await user.type(screen.getByLabelText("Logradouro"), "Rua Dois, 100");
+      await user.type(screen.getByLabelText("Bairro"), "Centro");
+      await user.type(screen.getByLabelText("CEP"), "57300-000");
+      await chooseStateAndCity(user, "AL", "maceio{Enter}");
+
+      await waitFor(() =>
+        expect(onCreate).toHaveBeenCalledWith(
+          expect.objectContaining({
+            address: expect.objectContaining({ city: "Maceió" }),
+          }),
+        ),
+      );
+    });
+
+    it("drops the city error once a state change clears the city", async () => {
+      const { user } = renderForm();
+
+      await goToInPersonStep(user);
+      await submitWith(user, { city: "Recife" });
+      expect(
+        await screen.findByText("Escolha uma cidade da lista."),
+      ).toBeInTheDocument();
+
+      await user.selectOptions(screen.getByLabelText("Estado"), "PE");
+
+      expect(
+        screen.queryByText("Escolha uma cidade da lista."),
+      ).not.toBeInTheDocument();
+    });
+
+    it("blocks a city of another state without calling the API", async () => {
+      const onCreate = spyOnCreate();
+      const { user } = renderForm();
+
+      await goToInPersonStep(user);
+      await submitWith(user, { city: "Recife" });
+
+      expect(
+        await screen.findByText("Escolha uma cidade da lista."),
+      ).toBeInTheDocument();
+      expect(onCreate).not.toHaveBeenCalled();
+    });
+
+    it("does not create an in-person action while the cities fail to load, and loads them on retry", async () => {
+      vi.spyOn(municipalities, "loadMunicipalities").mockRejectedValueOnce(
+        new Error("chunk failed"),
+      );
+      const onCreate = spyOnCreate();
+      const { user } = renderForm();
+
+      await goToInPersonStep(user);
+      await user.selectOptions(screen.getByLabelText("Estado"), "AL");
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(
+        "Não foi possível carregar as cidades deste estado.",
+      );
+      expect(screen.getByLabelText("Cidade")).toBeDisabled();
+
+      // The city cannot be typed while it is disabled, so the empty city is
+      // what blocks the action here.
+      await submitWith(user, { state: "" });
+      expect(await screen.findByText("Informe a cidade.")).toBeInTheDocument();
+      expect(onCreate).not.toHaveBeenCalled();
+
+      await user.click(
+        within(alert).getByRole("button", { name: "Tentar de novo" }),
+      );
+      await waitForCities();
+      expect(citySuggestions()).toContain("Arapiraca");
+    });
+
+    it("creates an online action while the cities fail to load", async () => {
+      vi.spyOn(municipalities, "loadMunicipalities").mockRejectedValue(
+        new Error("chunk failed"),
+      );
+      const onCreate = spyOnCreate();
+      const { user } = renderForm();
+
+      await fillStep1(user);
+      await fillStep2(user);
+      await user.click(screen.getByRole("button", { name: /Criar ação/i }));
+
+      await waitFor(() =>
+        expect(onCreate).toHaveBeenCalledWith(
+          expect.objectContaining({ format: "ONLINE" }),
+        ),
+      );
+    });
   });
 
   describe("switching the format", () => {
