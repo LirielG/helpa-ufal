@@ -1,0 +1,156 @@
+info:
+  name: Verify email
+  type: http
+  seq: 7
+  tags:
+    - Auth
+
+http:
+  method: POST
+  url: "{{baseUrl}}/auth/verify-email"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "maria@ufal.br",
+        "code": "7KQ4-MX9T"
+      }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+examples:
+  - name: 204 - Email verified
+    description: The code is the pending verification code of the account with this e-mail and has not expired. The account is confirmed and the code is used up. No session is created.
+    request:
+      url: "{{baseUrl}}/auth/verify-email"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "email": "maria@ufal.br",
+            "code": "7KQ4-MX9T"
+          }
+    response:
+      status: 204
+      statusText: No Content
+      body:
+        type: text
+        data: ""
+  - name: 400 - Validation error
+    description: The code does not normalize to 8 Crockford Base32 characters. A missing or malformed e-mail gives the same 400 with `field` "email".
+    request:
+      url: "{{baseUrl}}/auth/verify-email"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "email": "maria@ufal.br",
+            "code": "ABC-DEF"
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "status": 400,
+            "code": "VALIDATION_ERROR",
+            "message": "Validation error.",
+            "errors": [
+              {
+                "field": "code",
+                "code": "VALIDATION_ERROR",
+                "message": "Code must have 8 Crockford Base32 characters."
+              }
+            ]
+          }
+  - name: 422 - Invalid verification code
+    description: The e-mail has no account, the account has no pending code, or the code is wrong, expired, already used or blocked after 5 wrong attempts. Every case answers the same body.
+    request:
+      url: "{{baseUrl}}/auth/verify-email"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "email": "maria@ufal.br",
+            "code": "ZZZZ-ZZZZ"
+          }
+    response:
+      status: 422
+      statusText: Unprocessable Entity
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "status": 422,
+            "code": "INVALID_VERIFICATION_CODE",
+            "message": "The verification code is invalid, expired or already used.",
+            "errors": [
+              {
+                "field": "code",
+                "code": "INVALID_VERIFICATION_CODE",
+                "message": "The verification code is invalid, expired or already used."
+              }
+            ]
+          }
+  - name: 429 Too many requests
+    description: 10 requests per IP every 15 minutes, counted apart from `POST /auth/forgot-password/verify`. General client and instance quotas also apply.
+    response:
+      status: 429
+      statusText: Too Many Requests
+      headers:
+        - name: Content-Type
+          value: application/json; charset=utf-8
+        - name: Retry-After
+          value: "900"
+      body:
+        type: json
+        data: |-
+          {
+            "status": 429,
+            "code": "TOO_MANY_REQUESTS",
+            "message": "Too many requests. Please try again later."
+          }
+  - name: 500 - Internal error
+    description: Internal server error.
+    response:
+      status: 500
+      statusText: Internal Server Error
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "status": 500,
+            "code": "INTERNAL_ERROR",
+            "message": "Internal server error."
+          }
+
+docs: |-
+  Confirms the e-mail of a new account with the code sent at sign-up.
+
+  **Authentication:** public.
+
+  - The code is normalized first: separators (spaces, `-` and the Unicode dashes) are dropped, letters are uppercased, `O` reads as `0` and `I`/`L` as `1`.
+  - The code is checked only against the pending verification code of the account with this `email`, after `trim` and lowercasing. A password reset code is never accepted here. The response body never tells whether the e-mail has an account.
+  - Each code accepts at most 5 wrong attempts; the 5th deletes it, and only `POST /auth/verify-email/resend` (or a login attempt with the right password) issues another one.
+  - No session is created: after confirming, sign in with `POST /auth/login`.
+
+  Pagination, envelope and error format follow [api-conventions.md](../../api-conventions.md).

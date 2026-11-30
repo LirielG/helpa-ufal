@@ -6,7 +6,10 @@ import {
   forgotPasswordIpRateLimiter,
   loginRateLimiter,
   registerRateLimiter,
+  resendVerificationEmailRateLimiter,
+  resendVerificationIpRateLimiter,
   resetPasswordRateLimiter,
+  verifyEmailRateLimiter,
   verifyResetCodeRateLimiter,
 } from "@/middlewares/rateLimit/publicRateLimiters.js";
 
@@ -32,6 +35,15 @@ router.post("/forgot-password/verify", verifyResetCodeRateLimiter, (req, res) =>
 );
 router.post("/reset-password", resetPasswordRateLimiter, (req, res) =>
   authController.resetPassword(req, res),
+);
+router.post("/verify-email", verifyEmailRateLimiter, (req, res) =>
+  authController.verifyEmail(req, res),
+);
+router.post(
+  "/verify-email/resend",
+  resendVerificationIpRateLimiter,
+  resendVerificationEmailRateLimiter,
+  (req, res) => authController.resendVerificationEmail(req, res),
 );
 
 export default router;

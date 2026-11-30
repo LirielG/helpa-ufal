@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { KeyRound, Mail } from "lucide-react";
+import { Mail } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { Alert, Button, HomeLogoLink } from "../components";
@@ -11,6 +11,7 @@ import { AuthFooterLink } from "../features/auth/components/AuthFooterLink";
 import { AuthShell } from "../features/auth/components/AuthShell";
 import { PasswordField } from "../features/auth/components/PasswordField";
 import { PasswordGuidelines } from "../features/auth/components/PasswordGuidelines";
+import { VerificationCodeField } from "../features/auth/components/VerificationCodeField";
 import { RESET_PASSWORD_SUCCESS_MESSAGE } from "../features/auth/constants/messages";
 import { getResetPasswordError } from "../features/auth/errors";
 import type { ReturnToState } from "../routes/GuestRoute";
@@ -354,16 +355,7 @@ export function ResetPassword() {
           />
 
           <div className="space-y-2">
-            <AuthField
-              label="Código"
-              type="text"
-              placeholder="Ex.: 7KQ4-MX9T"
-              icon={<KeyRound className="size-5" />}
-              autoComplete="one-time-code"
-              autoCapitalize="characters"
-              spellCheck={false}
-              maxLength={12}
-              className="uppercase placeholder:normal-case"
+            <VerificationCodeField
               error={verifyErrors.code?.message}
               registration={registerVerify("code")}
             />

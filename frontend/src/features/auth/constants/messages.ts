@@ -1,6 +1,3 @@
-export const REGISTER_SUCCESS_MESSAGE =
-  "Conta criada com sucesso. Faça login para continuar.";
-
 export const INVALID_CREDENTIALS_MESSAGE = "E-mail ou senha incorretos.";
 export const LOGIN_GENERIC_ERROR_MESSAGE =
   "Não foi possível entrar. Tente novamente.";
@@ -31,4 +28,18 @@ export const TOO_MANY_REQUESTS_MESSAGE =
   "Muitas tentativas. Aguarde alguns minutos e tente novamente.";
 
 export const PASSWORD_RESET_GENERIC_ERROR_MESSAGE =
+  "Não foi possível concluir. Tente novamente.";
+
+export const VERIFY_EMAIL_LOGIN_NOTICE =
+  "Confirme seu e-mail para entrar. Enviamos um código para você.";
+
+export const EMAIL_VERIFIED_MESSAGE = "E-mail confirmado. Agora é só entrar.";
+
+export const INVALID_VERIFICATION_CODE_MESSAGE =
+  "Código inválido ou expirado. Peça um novo código.";
+
+export const VERIFICATION_CODE_RESENT_MESSAGE =
+  "Enviamos um novo código. Confira também a caixa de spam.";
+
+export const VERIFY_EMAIL_GENERIC_ERROR_MESSAGE =
   "Não foi possível concluir. Tente novamente.";

@@ -1,8 +1,17 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { getLoginErrorMessage } from "../features/auth/errors";
+import {
+  getLoginErrorMessage,
+  isEmailNotVerified,
+} from "../features/auth/errors";
 import { ApiError, authService, notifySessionExpired } from "../services";
 import type { LoginRequest, RegisterRequest, User } from "../types";
+
+/**
+ * `emailNotVerified` is not an error to show: the login screen sends the
+ * visitor on to confirm the e-mail instead.
+ */
+export type LoginOutcome = "success" | "failed" | "emailNotVerified";
 
 type AuthStore = {
   user: User | null;
@@ -14,7 +23,7 @@ type AuthStore = {
   isSessionVerified: boolean;
   isLoading: boolean;
   error: string | null;
-  login: (data: LoginRequest) => Promise<boolean>;
+  login: (data: LoginRequest) => Promise<LoginOutcome>;
   /** Rejects with the API error, which the sign-up screen translates. */
   register: (data: RegisterRequest) => Promise<void>;
   logout: () => Promise<void>;
@@ -40,10 +49,11 @@ export const useAuthStore = create<AuthStore>()(
         try {
           const response = await authService.login(data);
           set({ user: response.user, isSessionVerified: true });
-          return true;
+          return "success";
         } catch (error) {
+          if (isEmailNotVerified(error)) return "emailNotVerified";
           set({ error: getLoginErrorMessage(error) });
-          return false;
+          return "failed";
         } finally {
           set({ isLoading: false });
         }

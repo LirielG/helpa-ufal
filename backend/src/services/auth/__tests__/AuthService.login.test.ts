@@ -22,6 +22,7 @@ function aUser(overrides: Partial<User> = {}): User {
     userType: "STUDENT",
     isManager: false,
     tokenVersion: 0,
+    emailVerifiedAt: new Date("2026-08-26T21:05:00.000Z"),
     createdAt: new Date("2026-08-26T21:00:00.000Z"),
     updatedAt: new Date("2026-08-26T21:00:00.000Z"),
     ...overrides,

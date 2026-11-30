@@ -460,6 +460,10 @@ describe("PATCH /users/me", () => {
           registrationCode: `cost-${unique}`,
         });
       expect(registered.status).toBe(201);
+      await prisma.user.update({
+        where: { email },
+        data: { emailVerifiedAt: new Date() },
+      });
       const before = await prisma.user.findUniqueOrThrow({ where: { email } });
       const token = await loginToken(email);
 

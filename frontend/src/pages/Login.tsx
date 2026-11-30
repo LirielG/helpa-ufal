@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { Mail } from "lucide-react";
 import { Button, Alert, HomeLogoLink } from "../components";
 import { useAuth } from "../hooks";
@@ -13,6 +13,7 @@ import { AuthShell } from "../features/auth/components/AuthShell";
 import { PasswordField } from "../features/auth/components/PasswordField";
 import type { ReturnToState } from "../routes/GuestRoute";
 import { PageTitle } from "../components/PageTitle";
+import type { VerifyEmailRouteState } from "./VerifyEmail";
 
 type LoginFields = {
   email: string;
@@ -21,11 +22,14 @@ type LoginFields = {
 
 type LoginRouteState = ReturnToState & {
   successMessage?: string;
+  /** Prefills the field, as after confirming the e-mail. */
+  email?: string;
 };
 
 export function Login() {
   const { login, isLoading, error: authError, clearError } = useAuth();
   const { state } = useLocation();
+  const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
 
   // A failed login's message lives in the global store, so leaving the screen
@@ -45,13 +49,22 @@ export function Login() {
     formState: { errors },
   } = useForm<LoginFields>({
     resolver: zodResolver(LoginSchema),
+    defaultValues: { email: routeState?.email ?? "", password: "" },
     mode: "onSubmit",
   });
 
   const email = useWatch({ control, name: "email", defaultValue: "" });
 
   const onSubmit = async (data: LoginFields) => {
-    await login(data);
+    const outcome = await login(data);
+    if (outcome !== "emailNotVerified") return;
+
+    const verifyState: VerifyEmailRouteState = {
+      ...returnTo,
+      email: data.email,
+      reason: "login",
+    };
+    navigate("/verify-email", { state: verifyState });
   };
 
   return (

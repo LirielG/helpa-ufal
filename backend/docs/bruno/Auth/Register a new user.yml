@@ -48,6 +48,14 @@ docs: |
           or constraint name). 
   3. Unexpected errors -> 500.
 
+  E-mail confirmation:
+  - The account is created unconfirmed, and a code to confirm the e-mail is
+    sent to it (8 Crockford Base32 characters, shown as `XXXX-XXXX`, valid
+    for 24 hours). Login answers `403 EMAIL_NOT_VERIFIED` until
+    `POST /auth/verify-email` confirms it.
+  - A failure to send the e-mail is logged and does not fail the sign-up:
+    `POST /auth/verify-email/resend` sends a new code.
+
   Rules:
   - In the event of a 409, nothing is persisted: the transaction rolls back
     partial writes (User + Student/Teacher), and the data from the failed
@@ -61,7 +69,7 @@ docs: |
 
 examples:
   - name: 201 - Register successfully
-    description: Registered successfully. The response body is the created user itself (no envelope, no token) and no Set-Cookie header is sent. To authenticate, use POST /auth/login.
+    description: Registered successfully. The response body is the created user itself (no envelope, no token) and no Set-Cookie header is sent. A confirmation code is e-mailed; after POST /auth/verify-email, authenticate with POST /auth/login.
     request:
       url: "{{baseUrl}}/auth/register"
       method: POST

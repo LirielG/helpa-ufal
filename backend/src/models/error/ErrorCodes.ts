@@ -27,7 +27,9 @@ export type SpecificErrorCode =
   | "NO_OPEN_REPORTS"
   | "REPORTS_CHANGED"
   | "ACTIVITY_COMPLETED"
-  | "INVALID_RESET_CODE";
+  | "INVALID_RESET_CODE"
+  | "EMAIL_NOT_VERIFIED"
+  | "INVALID_VERIFICATION_CODE";
 
 export type ErrorCode = GenericErrorCode | SpecificErrorCode;
 
@@ -37,6 +39,7 @@ export type ErrorItemCode =
   | "INVALID_UUID"
   | "INVALID_DATETIME"
   | "BELOW_APPROVED_ENROLLMENTS"
-  | "INVALID_RESET_CODE";
+  | "INVALID_RESET_CODE"
+  | "INVALID_VERIFICATION_CODE";
 
 export type ErrorDetails = Record<string, unknown>;

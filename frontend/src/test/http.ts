@@ -52,6 +52,16 @@ export const handlers = [
     () => new HttpResponse(null, { status: 204 }),
   ),
 
+  http.post(
+    `${API}/auth/verify-email`,
+    () => new HttpResponse(null, { status: 204 }),
+  ),
+
+  http.post(
+    `${API}/auth/verify-email/resend`,
+    () => new HttpResponse(null, { status: 204 }),
+  ),
+
   // `GET /users/me` answers for the session, so it echoes the user the test
   // signed in instead of minting a new one: the session check must not swap
   // the logged-in user mid-test.

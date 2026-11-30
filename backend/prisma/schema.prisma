@@ -64,15 +64,17 @@ enum ModerationVerdict {
 
 
 model User {
-  id           String   @id @default(uuid())
-  fullName     String
-  email        String   @unique
-  passwordHash String
-  userType     UserType
-  isManager    Boolean  @default(false)
-  tokenVersion Int      @default(0)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id              String    @id @default(uuid())
+  fullName        String
+  email           String    @unique
+  passwordHash    String
+  userType        UserType
+  isManager       Boolean   @default(false)
+  tokenVersion    Int       @default(0)
+  // Null until the account confirms its e-mail; login is refused meanwhile.
+  emailVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   student     Student?
   teacher     Teacher?

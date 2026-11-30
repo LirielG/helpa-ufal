@@ -25,10 +25,13 @@ import type {
   ForgotPasswordInput,
   Login,
   RegisterInput,
+  ResendVerificationEmailInput,
   ResetPasswordInput,
+  VerifyEmailInput,
   VerifyResetCodeInput,
 } from "@/schemas/auth/AuthSchemas.js";
 import type { AuthenticatedUser, UserResponse } from "@/types/auth.js";
+import type { User, UserCodeType } from "@prisma/client";
 
 type Props = {
   userRepository?: IUserRepository;
@@ -37,28 +40,36 @@ type Props = {
 };
 
 const RESET_CODE_TTL_MS = 30 * 60_000;
+// Longer than the reset code: the e-mail may be opened well after sign-up.
+const VERIFICATION_CODE_TTL_MS = 24 * 60 * 60_000;
 // With 40 bits, five guesses per code leave an attacker no real chance even
 // across many IPs, and still forgive a few typos.
-const MAX_FAILED_RESET_ATTEMPTS = 5;
-const INVALID_RESET_CODE_MESSAGE =
-  "The reset code is invalid, expired or already used.";
+const MAX_FAILED_CODE_ATTEMPTS = 5;
+
+type InvalidCodeErrorCode = "INVALID_RESET_CODE" | "INVALID_VERIFICATION_CODE";
 
 // The same answer for an unknown e-mail and for a missing, expired, wrong or
 // exhausted code, so the response body never tells which of them it was, nor
 // whether the e-mail has an account.
-function invalidResetCode(): ValidationError {
-  return new ValidationError(
-    [
-      {
-        field: "code",
-        code: "INVALID_RESET_CODE",
-        message: INVALID_RESET_CODE_MESSAGE,
-      },
-    ],
-    INVALID_RESET_CODE_MESSAGE,
-    { status: 422, code: "INVALID_RESET_CODE" },
-  );
+function invalidCodeError(
+  code: InvalidCodeErrorCode,
+  message: string,
+): () => ValidationError {
+  return () =>
+    new ValidationError([{ field: "code", code, message }], message, {
+      status: 422,
+      code,
+    });
 }
+
+const invalidResetCode = invalidCodeError(
+  "INVALID_RESET_CODE",
+  "The reset code is invalid, expired or already used.",
+);
+const invalidVerificationCode = invalidCodeError(
+  "INVALID_VERIFICATION_CODE",
+  "The verification code is invalid, expired or already used.",
+);
 
 class AuthService implements IAuthService {
   private _userRepository: IUserRepository;
@@ -88,6 +99,28 @@ class AuthService implements IAuthService {
 
     if (!passwordMatch) {
       throw new CustomError(401, "Invalid credentials.");
+    }
+
+    // Checked only after the password, so the 403 does not reveal which
+    // e-mails have an account.
+    if (!user.emailVerifiedAt) {
+      const pending = await this._userCodeRepository.findValid(
+        user.id,
+        "EMAIL_VERIFICATION",
+        new Date(),
+      );
+      // The 403 is what sends the visitor to the code screen, where the
+      // resend covers a code that failed to go out; a 500 would leave them
+      // stuck on the login instead.
+      if (!pending) {
+        await this._issueVerificationCode(user).catch((error) =>
+          console.error("[AuthService] Verification code issue failed:", error),
+        );
+      }
+
+      throw new CustomError(403, "Email address not verified.", {
+        code: "EMAIL_NOT_VERIFIED",
+      });
     }
 
     const authenticatedUser: AuthenticatedUser = {
@@ -128,6 +161,12 @@ class AuthService implements IAuthService {
       ...data,
       passwordHash,
     });
+
+    // The account already exists, so a failure here must not turn into a 500:
+    // retrying the sign-up would then hit 409. The resend route covers it.
+    await this._issueVerificationCode(newUser).catch((error) =>
+      console.error("[AuthService] Verification code issue failed:", error),
+    );
 
     const userResponse: UserResponse = {
       id: newUser.id,
@@ -172,12 +211,40 @@ class AuthService implements IAuthService {
       );
   }
 
+  // Sessions are not created here: after verifying, the user signs in.
+  public async verifyEmail({ email, code }: VerifyEmailInput): Promise<void> {
+    const pending = await this._checkCode(
+      email,
+      code,
+      "EMAIL_VERIFICATION",
+      invalidVerificationCode,
+    );
+
+    const user = await this._userCodeRepository.verifyEmail(
+      pending.id,
+      pending.tokenHash,
+      new Date(),
+    );
+    if (!user) throw invalidVerificationCode();
+  }
+
+  // Resolves the same way for an unknown, verified or unverified e-mail, and
+  // never waits for the SMTP server, like requestPasswordReset.
+  public async resendVerificationEmail({
+    email,
+  }: ResendVerificationEmailInput): Promise<void> {
+    const user = await this._userRepository.findByEmail(email);
+    if (!user || user.emailVerifiedAt) return;
+
+    await this._issueVerificationCode(user);
+  }
+
   // Checks without consuming: the code is only used up by resetPassword.
   public async verifyResetCode({
     email,
     code,
   }: VerifyResetCodeInput): Promise<void> {
-    await this._checkResetCode(email, code);
+    await this._checkCode(email, code, "PASSWORD_RESET", invalidResetCode);
   }
 
   // Sessions are not created here: after the reset the user signs in again.
@@ -189,7 +256,12 @@ class AuthService implements IAuthService {
     // Checked before bcrypt, so a guessed code does not cost the server a
     // hash. The check does not replace the one in the transaction below,
     // which is what stops two requests from using the same code.
-    const pending = await this._checkResetCode(email, code);
+    const pending = await this._checkCode(
+      email,
+      code,
+      "PASSWORD_RESET",
+      invalidResetCode,
+    );
 
     // Hashed before the transaction, so bcrypt does not hold it open.
     const passwordHash = await bcryptjs.hash(newPassword, BCRYPT_SALT_ROUNDS);
@@ -211,33 +283,56 @@ class AuthService implements IAuthService {
       );
   }
 
-  // The code is matched only against the pending code of the account with
-  // that e-mail, so a guess tests a single account. The attempt is taken
-  // before comparing, so guesses in flight already count and concurrent
-  // requests cannot test more than MAX_FAILED_RESET_ATTEMPTS codes; a right
-  // guess gives its attempt back. A wrong guess that took the last attempt
-  // may also delete the code under a right guess still in flight, which then
-  // fails too: on a race the limit wins.
-  private async _checkResetCode(
+  // Saving replaces any pending code, so the previous one stops working.
+  // The e-mail is not awaited: callers answer before the SMTP server does.
+  private async _issueVerificationCode(user: User): Promise<void> {
+    const code = generateValidationCode(USER_CODE_LENGTH);
+    await this._userCodeRepository.save({
+      userId: user.id,
+      type: "EMAIL_VERIFICATION",
+      tokenHash: hashUserCode(code),
+      expiresAt: new Date(Date.now() + VERIFICATION_CODE_TTL_MS),
+    });
+
+    void this._emailService
+      .send(user.email, "emailVerificationCode", {
+        firstName: firstName(user.fullName),
+        code: formatValidationCode(code),
+      })
+      .catch((error) =>
+        console.error("[AuthService] Verification email failed:", error),
+      );
+  }
+
+  // The code is matched only against the pending code of that type of the
+  // account with that e-mail, so a guess tests a single account. The attempt
+  // is taken before comparing, so guesses in flight already count and
+  // concurrent requests cannot test more than MAX_FAILED_CODE_ATTEMPTS codes;
+  // a right guess gives its attempt back. A wrong guess that took the last
+  // attempt may also delete the code under a right guess still in flight,
+  // which then fails too: on a race the limit wins.
+  private async _checkCode(
     email: string,
     code: string,
+    type: UserCodeType,
+    invalidCode: () => ValidationError,
   ): Promise<PendingUserCode> {
     const user = await this._userRepository.findByEmail(email);
-    if (!user) throw invalidResetCode();
+    if (!user) throw invalidCode();
 
     const pending = await this._userCodeRepository.findValid(
       user.id,
-      "PASSWORD_RESET",
+      type,
       new Date(),
     );
-    if (!pending) throw invalidResetCode();
+    if (!pending) throw invalidCode();
 
     const reserved = await this._userCodeRepository.reserveAttempt(
       pending.id,
       pending.tokenHash,
-      MAX_FAILED_RESET_ATTEMPTS,
+      MAX_FAILED_CODE_ATTEMPTS,
     );
-    if (!reserved) throw invalidResetCode();
+    if (!reserved) throw invalidCode();
 
     const isMatch = timingSafeEqual(
       Buffer.from(pending.tokenHash, "hex"),
@@ -247,9 +342,9 @@ class AuthService implements IAuthService {
       await this._userCodeRepository.deleteIfExhausted(
         pending.id,
         pending.tokenHash,
-        MAX_FAILED_RESET_ATTEMPTS,
+        MAX_FAILED_CODE_ATTEMPTS,
       );
-      throw invalidResetCode();
+      throw invalidCode();
     }
 
     await this._userCodeRepository.releaseAttempt(

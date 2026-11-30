@@ -21,7 +21,7 @@ describe("authStore", () => {
   });
 
   describe("login", () => {
-    it("stores the user from the response and returns true on success", async () => {
+    it("stores the user from the response and returns success", async () => {
       const user = makeUser();
       server.use(
         http.post(`${API}/auth/login`, () => HttpResponse.json({ user })),
@@ -29,14 +29,14 @@ describe("authStore", () => {
 
       const result = await store().login(makeLoginRequest());
 
-      expect(result).toBe(true);
+      expect(result).toBe("success");
       expect(store().user).toEqual(user);
       expect(store().isSessionVerified).toBe(true);
       expect(store().error).toBeNull();
       expect(store().isLoading).toBe(false);
     });
 
-    it("returns false, keeps user null and stores the translated message on failure", async () => {
+    it("returns failed, keeps user null and stores the translated message on failure", async () => {
       const onExpired = vi.fn();
       const unsubscribe = setSessionExpiredHandler(onExpired);
 
@@ -56,11 +56,33 @@ describe("authStore", () => {
       const result = await store().login(makeLoginRequest());
       unsubscribe();
 
-      expect(result).toBe(false);
+      expect(result).toBe("failed");
       expect(store().user).toBeNull();
       expect(store().error).toBe("E-mail ou senha incorretos.");
       expect(store().isLoading).toBe(false);
       expect(onExpired).not.toHaveBeenCalled();
+    });
+
+    it("returns emailNotVerified without an error message on 403 EMAIL_NOT_VERIFIED", async () => {
+      server.use(
+        http.post(`${API}/auth/login`, () =>
+          HttpResponse.json(
+            {
+              status: 403,
+              code: "EMAIL_NOT_VERIFIED",
+              message: "Email address not verified.",
+            },
+            { status: 403 },
+          ),
+        ),
+      );
+
+      const result = await store().login(makeLoginRequest());
+
+      expect(result).toBe("emailNotVerified");
+      expect(store().user).toBeNull();
+      expect(store().error).toBeNull();
+      expect(store().isLoading).toBe(false);
     });
   });
 

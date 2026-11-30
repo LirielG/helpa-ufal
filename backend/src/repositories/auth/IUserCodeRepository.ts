@@ -45,4 +45,8 @@ export interface IUserCodeRepository {
     passwordHash: string,
     now: Date,
   ): Promise<User | null>;
+  // Consumes a valid e-mail verification code and marks the e-mail as
+  // verified in one transaction. Returns null when the code is expired, used
+  // or replaced.
+  verifyEmail(id: string, tokenHash: string, now: Date): Promise<User | null>;
 }
