@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Link, Route, Routes, useLocation, useNavigate } from "react-router";
 import {
   API,
@@ -24,6 +24,7 @@ import { EditAction } from "../EditAction";
 import { signIn } from "@/test/auth";
 import { makeUser } from "@/test/factories";
 import { ACTIVITY_TITLE_MAX_LENGTH } from "@/validators/limits";
+import * as municipalities from "@/features/address/municipalities";
 
 const ACTION_ID = "action-1";
 
@@ -53,6 +54,21 @@ function editableAction(
       ...details,
     },
   };
+}
+
+/** The city is enabled once the cities of the chosen state are loaded. */
+async function waitForCities() {
+  await waitFor(() => expect(screen.getByLabelText("Cidade")).toBeEnabled());
+}
+
+/** The city is typed with a `<datalist>` of the state's municipalities. */
+function citySuggestions(): string[] {
+  const datalist = (screen.getByLabelText("Cidade") as HTMLInputElement).list;
+  if (!datalist) return [];
+
+  return within(datalist)
+    .queryAllByRole("option", { hidden: true })
+    .map((option) => (option as HTMLOptionElement).value);
 }
 
 function mockAction(action: Activity = editableAction()) {
@@ -558,26 +574,232 @@ describe("EditAction", () => {
     );
   });
 
-  it("uppercases a state typed in lower case", async () => {
-    mockAction();
-    const onUpdate = spyOnUpdate();
-    const { user } = renderEditAction();
+  describe("state and city", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
 
-    await findTitleField();
+    it("lists the 27 states and only the cities of the saved one", async () => {
+      mockAction();
+      renderEditAction();
 
-    const state = screen.getByLabelText("Estado");
-    await user.clear(state);
-    await user.type(state, "se");
+      await findTitleField();
+      await waitForCities();
 
-    expect(state).toHaveValue("SE");
+      // The first option is the "Selecione o estado" placeholder.
+      expect(
+        within(screen.getByLabelText("Estado")).getAllByRole("option"),
+      ).toHaveLength(28);
+      expect(citySuggestions()).toContain("Arapiraca");
+      expect(citySuggestions()).not.toContain("Recife");
+    });
 
-    await user.click(getSaveButton());
+    it("loads a state saved in lower case as its code", async () => {
+      mockAction(
+        editableAction({
+          address: { id: "address-1", ...ADDRESS, state: "al" },
+        }),
+      );
+      renderEditAction();
 
-    await waitFor(() =>
-      expect(onUpdate).toHaveBeenCalledWith({
-        address: { ...ADDRESS, state: "SE" },
-      }),
-    );
+      await findTitleField();
+      await waitForCities();
+
+      expect(screen.getByLabelText("Estado")).toHaveValue("AL");
+      expect(screen.getByLabelText("Cidade")).toHaveValue("Arapiraca");
+    });
+
+    it("clears the city on a state change and sends the new pair", async () => {
+      mockAction();
+      const onUpdate = spyOnUpdate();
+      const { user } = renderEditAction();
+
+      await findTitleField();
+      await waitForCities();
+
+      await user.selectOptions(screen.getByLabelText("Estado"), "PE");
+      expect(screen.getByLabelText("Cidade")).toHaveValue("");
+
+      await waitForCities();
+      expect(citySuggestions()).toContain("Recife");
+      await user.type(screen.getByLabelText("Cidade"), "Recife");
+      await user.click(getSaveButton());
+
+      await waitFor(() =>
+        expect(onUpdate).toHaveBeenCalledWith({
+          address: { ...ADDRESS, state: "PE", city: "Recife" },
+        }),
+      );
+    });
+
+    it("replaces a typed spelling with the IBGE one when the city loses focus", async () => {
+      mockAction();
+      const onUpdate = spyOnUpdate();
+      const { user } = renderEditAction();
+
+      await findTitleField();
+      await waitForCities();
+
+      const city = screen.getByLabelText("Cidade");
+      await user.clear(city);
+      await user.type(city, "maceio");
+      await user.tab();
+
+      expect(city).toHaveValue("Maceió");
+
+      await user.click(getSaveButton());
+
+      await waitFor(() =>
+        expect(onUpdate).toHaveBeenCalledWith({
+          address: { ...ADDRESS, city: "Maceió" },
+        }),
+      );
+    });
+
+    it("accepts a city typed without accents when Enter submits the form", async () => {
+      mockAction();
+      const onUpdate = spyOnUpdate();
+      const { user } = renderEditAction();
+
+      await findTitleField();
+      await waitForCities();
+
+      const city = screen.getByLabelText("Cidade");
+      await user.clear(city);
+      await user.type(city, "maceio{Enter}");
+
+      await waitFor(() =>
+        expect(onUpdate).toHaveBeenCalledWith({
+          address: { ...ADDRESS, city: "Maceió" },
+        }),
+      );
+    });
+
+    it("loads a saved state with spaces around it as its code", async () => {
+      mockAction(
+        editableAction({
+          address: { id: "address-1", ...ADDRESS, state: " al " },
+        }),
+      );
+      renderEditAction();
+
+      await findTitleField();
+      await waitForCities();
+
+      expect(screen.getByLabelText("Estado")).toHaveValue("AL");
+    });
+
+    it("blocks a city of another state before any request goes out", async () => {
+      mockAction();
+      const onUpdate = spyOnUpdate();
+      const { user } = renderEditAction();
+
+      await findTitleField();
+      await waitForCities();
+
+      const city = screen.getByLabelText("Cidade");
+      await user.clear(city);
+      await user.type(city, "Recife");
+      await user.click(getSaveButton());
+
+      expect(
+        await screen.findByText("Escolha uma cidade da lista."),
+      ).toBeInTheDocument();
+      expect(onUpdate).not.toHaveBeenCalled();
+    });
+
+    it("keeps a saved city with the IBGE spelling", async () => {
+      mockAction(
+        editableAction({
+          address: { id: "address-1", ...ADDRESS, city: "Maceió" },
+        }),
+      );
+      renderEditAction();
+
+      await findTitleField();
+      await waitForCities();
+
+      expect(screen.getByLabelText("Cidade")).toHaveValue("Maceió");
+    });
+
+    it("clears a saved city with another spelling and blocks saving until one is chosen", async () => {
+      mockAction(
+        editableAction({
+          address: { id: "address-1", ...ADDRESS, city: "Maceio" },
+        }),
+      );
+      const onUpdate = spyOnUpdate();
+      const { user } = renderEditAction();
+
+      await findTitleField();
+      await waitForCities();
+
+      const city = screen.getByLabelText("Cidade");
+      await waitFor(() => expect(city).toHaveValue(""));
+
+      await user.click(getSaveButton());
+      expect(await screen.findByText("Informe a cidade")).toBeInTheDocument();
+      expect(onUpdate).not.toHaveBeenCalled();
+
+      await user.type(city, "Maceió");
+      await user.click(getSaveButton());
+
+      await waitFor(() =>
+        expect(onUpdate).toHaveBeenCalledWith({
+          address: { ...ADDRESS, city: "Maceió" },
+        }),
+      );
+    });
+
+    it("does not save an in-person action while the cities fail to load, and loads them on retry", async () => {
+      vi.spyOn(municipalities, "loadMunicipalities").mockRejectedValueOnce(
+        new Error("chunk failed"),
+      );
+      mockAction();
+      const onUpdate = spyOnUpdate();
+      const { user } = renderEditAction();
+
+      const title = await findTitleField();
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(
+        "Não foi possível carregar as cidades deste estado.",
+      );
+
+      await user.clear(title);
+      await user.type(title, "Oficina de robótica");
+      await user.click(getSaveButton());
+
+      expect(
+        await screen.findByText(
+          "Não foi possível carregar as cidades. Tente de novo.",
+        ),
+      ).toBeInTheDocument();
+      expect(onUpdate).not.toHaveBeenCalled();
+
+      await user.click(
+        within(alert).getByRole("button", { name: "Tentar de novo" }),
+      );
+      await waitForCities();
+      expect(screen.getByLabelText("Cidade")).toHaveValue("Arapiraca");
+    });
+
+    it("saves an online action while the cities fail to load", async () => {
+      vi.spyOn(municipalities, "loadMunicipalities").mockRejectedValue(
+        new Error("chunk failed"),
+      );
+      mockAction(editableAction({ format: "ONLINE" }));
+      const onUpdate = spyOnUpdate();
+      const { user } = renderEditAction();
+
+      const title = await findTitleField();
+      await user.clear(title);
+      await user.type(title, "Oficina de robótica");
+      await user.click(getSaveButton());
+
+      await waitFor(() =>
+        expect(onUpdate).toHaveBeenCalledWith({ title: "Oficina de robótica" }),
+      );
+    });
   });
 
   it("blocks an incomplete zip code before any request goes out", async () => {
@@ -1559,6 +1781,7 @@ describe("EditAction", () => {
     const { user } = renderEditAction();
 
     await findTitleField();
+    await waitForCities();
 
     const city = screen.getByLabelText("Cidade");
     await user.clear(city);

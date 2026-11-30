@@ -13,10 +13,10 @@ import {
 import { PageBackground } from "@/components/PageBackground";
 import { LoadingStatus } from "@/components/LoadingStatus";
 import { Skeleton } from "@/components/Skeleton";
-import {
-  AddressBlock,
-  ConfirmFormatModal,
-} from "../features/action-edit/components";
+import { ConfirmFormatModal } from "../features/action-edit/components";
+import { AddressBlock } from "../features/address/AddressBlock";
+import { resolveCity } from "../features/address/municipalities";
+import { useMunicipalities } from "../features/address/useMunicipalities";
 import {
   ACTION_CAMPUS_OPTIONS,
   ACTION_FORMAT_OPTIONS,
@@ -154,6 +154,7 @@ function EditActionForm({ id }: { id: string | undefined }) {
     handleSubmit,
     reset,
     setError,
+    clearErrors,
     setValue,
     control,
     formState: { errors, isSubmitting, dirtyFields },
@@ -163,6 +164,9 @@ function EditActionForm({ id }: { id: string | undefined }) {
   });
 
   const currentFormat = useWatch({ control, name: "format" });
+  const addressState = useWatch({ control, name: "address.state" }) ?? "";
+  const addressCity = useWatch({ control, name: "address.city" }) ?? "";
+  const municipalities = useMunicipalities(addressState);
 
   // A save or deletion keeps running after the user leaves the screen: the
   // server already has it, and aborting would only hide the outcome. Once the
@@ -233,7 +237,11 @@ function EditActionForm({ id }: { id: string | undefined }) {
                 addressLine: action.details.address.addressLine ?? "",
                 district: action.details.address.district ?? "",
                 city: action.details.address.city ?? "",
-                state: action.details.address.state ?? "",
+                // The state picker only holds uppercase codes, and an action
+                // saved before it existed may hold a lowercase one.
+                state: (action.details.address.state ?? "")
+                  .trim()
+                  .toUpperCase(),
                 zipCode: action.details.address.zipCode
                   ? action.details.address.zipCode.replace(
                       /^(\d{5})(\d)/,
@@ -399,7 +407,23 @@ function EditActionForm({ id }: { id: string | undefined }) {
     }
   };
 
-  const onSubmit = async (data: ActionEditSchemaType) => {
+  const onSubmit = async (formData: ActionEditSchemaType) => {
+    let data = formData;
+    if (data.format !== "ONLINE") {
+      const resolved = resolveCity(data.address?.city ?? "", municipalities);
+      if ("error" in resolved) {
+        setError(
+          "address.city",
+          { message: resolved.error },
+          { shouldFocus: true },
+        );
+        return;
+      }
+      if (data.address) {
+        data = { ...data, address: { ...data.address, city: resolved.city } };
+      }
+    }
+
     if (dirtyFields.format && data.format === "ONLINE") {
       setPendingData(data);
       setIsConfirmModalOpen(true);
@@ -686,6 +710,12 @@ function EditActionForm({ id }: { id: string | undefined }) {
                     zipCodeRegistration={register("address.zipCode")}
                     cityRegistration={register("address.city")}
                     stateRegistration={register("address.state")}
+                    municipalities={municipalities}
+                    city={addressCity}
+                    onCityChange={(city) => {
+                      setValue("address.city", city, { shouldDirty: true });
+                      clearErrors("address.city");
+                    }}
                     disabled={currentFormat === "ONLINE"}
                     errors={{
                       addressLine: errors.address?.addressLine?.message,

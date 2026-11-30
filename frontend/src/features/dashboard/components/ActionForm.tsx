@@ -42,6 +42,9 @@ import {
 import { timeSchema } from "../../../validators/time";
 import { formatISODate } from "../../../utils/dateField";
 import { isBrazilianState } from "../../address/brazilianStates";
+import { AddressBlock } from "../../address/AddressBlock";
+import { resolveCity } from "../../address/municipalities";
+import { useMunicipalities } from "../../address/useMunicipalities";
 
 // Same rules as the API's AddressSchema, so the form never sends an address
 // the API would answer with a 400.
@@ -243,6 +246,7 @@ export function ActionRegister({
     handleSubmit,
     watch,
     setError,
+    clearErrors,
     setValue,
     reset,
     trigger,
@@ -261,6 +265,9 @@ export function ActionRegister({
   const format = watch("format");
 
   const startDate = watch("startDate");
+
+  const addressCity = watch("address.city") ?? "";
+  const municipalities = useMunicipalities(watch("address.state") ?? "");
 
   const needsUrl = format === "ONLINE" || format === "HYBRID";
 
@@ -305,12 +312,26 @@ export function ActionRegister({
     async (data) => {
       setGeneralError(null);
 
+      let city: string | undefined;
+      if (data.format === "IN_PERSON" || data.format === "HYBRID") {
+        const resolved = resolveCity(data.address?.city ?? "", municipalities);
+        if ("error" in resolved) {
+          setError(
+            "address.city",
+            { message: resolved.error },
+            { shouldFocus: true },
+          );
+          return;
+        }
+        city = resolved.city;
+      }
+
       try {
         // The resolver has already checked the address for these formats; the
         // parse only narrows the loose form type to complete fields.
         const address =
           data.format === "IN_PERSON" || data.format === "HYBRID"
-            ? addressSchema.parse(data.address)
+            ? addressSchema.parse({ ...data.address, city })
             : undefined;
 
         const payload: CreateActivityPayload = {
@@ -659,68 +680,28 @@ export function ActionRegister({
                         Endereço
                       </legend>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <Input
-                          id="address.addressLine"
-                          size="sm"
-                          type="text"
-                          label="Logradouro"
-                          placeholder="ex: Rua Dois"
-                          error={errors.address?.addressLine?.message}
-                          {...register("address.addressLine")}
-                        />
-
-                        <Input
-                          id="address.district"
-                          size="sm"
-                          type="text"
-                          label="Bairro"
-                          placeholder="ex: Bairro Jardim"
-                          error={errors.address?.district?.message}
-                          {...register("address.district")}
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                        <div className="sm:col-span-4">
-                          <Input
-                            id="address.zipCode"
-                            size="sm"
-                            type="text"
-                            label="CEP"
-                            placeholder="00000-000"
-                            maxLength={9}
-                            error={errors.address?.zipCode?.message}
-                            {...register("address.zipCode")}
-                          />
-                        </div>
-
-                        <div className="sm:col-span-5">
-                          <Input
-                            id="address.city"
-                            size="sm"
-                            type="text"
-                            label="Cidade"
-                            placeholder="ex: Bom Jesus"
-                            error={errors.address?.city?.message}
-                            {...register("address.city")}
-                          />
-                        </div>
-
-                        <div className="sm:col-span-3">
-                          <Input
-                            id="address.state"
-                            size="sm"
-                            type="text"
-                            label="Estado"
-                            placeholder="ex: AL"
-                            maxLength={2}
-                            className="uppercase"
-                            error={errors.address?.state?.message}
-                            {...register("address.state")}
-                          />
-                        </div>
-                      </div>
+                      <AddressBlock
+                        addressLineRegistration={register(
+                          "address.addressLine",
+                        )}
+                        districtRegistration={register("address.district")}
+                        zipCodeRegistration={register("address.zipCode")}
+                        cityRegistration={register("address.city")}
+                        stateRegistration={register("address.state")}
+                        municipalities={municipalities}
+                        city={addressCity}
+                        onCityChange={(city) => {
+                          setValue("address.city", city, { shouldDirty: true });
+                          clearErrors("address.city");
+                        }}
+                        errors={{
+                          addressLine: errors.address?.addressLine?.message,
+                          district: errors.address?.district?.message,
+                          zipCode: errors.address?.zipCode?.message,
+                          city: errors.address?.city?.message,
+                          state: errors.address?.state?.message,
+                        }}
+                      />
                     </fieldset>
                   )}
                 </div>

@@ -32,8 +32,6 @@ export const BRAZILIAN_STATES = [
   { code: "TO", name: "Tocantins" },
 ] as const;
 
-export type BrazilianStateCode = (typeof BRAZILIAN_STATES)[number]["code"];
-
 const STATE_CODES = new Set<string>(BRAZILIAN_STATES.map(({ code }) => code));
 
 /** Case-insensitive: the forms send the code uppercased either way. */
