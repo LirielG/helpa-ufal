@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { render, screen, waitFor } from "@/test";
+import { render, screen, waitFor, expectLoadingSkeleton } from "@/test";
 import { http, HttpResponse } from "msw";
 import { API, makePage, server, signIn } from "@/test";
 import { Dashboard } from "../Dashboard";
@@ -98,7 +98,7 @@ describe("Dashboard", () => {
 
     render(<Dashboard />);
 
-    expect(screen.getByText("Buscando ações...")).toBeInTheDocument();
+    expectLoadingSkeleton("Buscando ações...");
 
     const actionTitles = await screen.findAllByRole("heading", {
       name: "Oficina de React",

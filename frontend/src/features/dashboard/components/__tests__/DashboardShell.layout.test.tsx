@@ -44,7 +44,7 @@ function Page({ title, to }: { title: string; to: string }) {
 }
 
 function PageWithoutCreateAction() {
-  useDashboardShellOptions({ showCreateAction: false, background: "#E0F6F6" });
+  useDashboardShellOptions({ showCreateAction: false });
   return <Page title="Como Funciona" to="/dashboard" />;
 }
 
@@ -251,6 +251,198 @@ describe("DashboardShell as a layout route", () => {
       ).not.toBeInTheDocument();
     });
 
+    describe("when the tab becomes visible again", () => {
+      /** Serves one profile per read, in order; the last one repeats. */
+      function serveProfiles(
+        ...answers: (() => Response | Promise<Response>)[]
+      ) {
+        const calls = { count: 0 };
+        server.use(
+          http.get(`${API}/users/me`, () => {
+            const answer = answers[Math.min(calls.count, answers.length - 1)];
+            calls.count += 1;
+            return answer();
+          }),
+        );
+        return calls;
+      }
+
+      function switchTab(state: "visible" | "hidden") {
+        act(() => {
+          vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+          document.dispatchEvent(new Event("visibilitychange"));
+        });
+      }
+
+      it("rereads the profile and shows the new course and hours", async () => {
+        const signedIn = signIn();
+        const reads = serveProfiles(
+          () =>
+            HttpResponse.json(profileOf(signedIn, { totalWorkloadHours: 4 })),
+          () =>
+            HttpResponse.json(
+              profileOf(signedIn, {
+                course: "Engenharia Civil",
+                totalWorkloadHours: 12,
+              }),
+            ),
+        );
+        renderShell();
+        expect(await within(sidebar()).findByText("4 horas")).toBeVisible();
+
+        switchTab("hidden");
+        expect(reads.count).toBe(1);
+
+        switchTab("visible");
+
+        expect(await within(sidebar()).findByText("12 horas")).toBeVisible();
+        expect(within(sidebar()).getByText("Engenharia Civil")).toBeVisible();
+        expect(reads.count).toBe(2);
+      });
+
+      it("keeps the profile shown, with no error, when the reread fails", async () => {
+        const signedIn = signIn();
+        const reads = serveProfiles(
+          () =>
+            HttpResponse.json(profileOf(signedIn, { totalWorkloadHours: 4 })),
+          () => new HttpResponse(null, { status: 500 }),
+        );
+        renderShell();
+        expect(await within(sidebar()).findByText("4 horas")).toBeVisible();
+
+        switchTab("visible");
+        await waitFor(() => expect(reads.count).toBe(2));
+        // Lets the failed answer reach the shell.
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        });
+
+        expect(within(sidebar()).getByText("4 horas")).toBeVisible();
+        expect(
+          within(sidebar()).queryByText(
+            "Não foi possível carregar os dados do perfil.",
+          ),
+        ).not.toBeInTheDocument();
+      });
+
+      it("replaces the profile a page handed over", async () => {
+        const signedIn = signIn();
+        serveProfiles(() =>
+          HttpResponse.json(profileOf(signedIn, { course: "Curso relido" })),
+        );
+        renderShell(
+          "/profile",
+          <PageWithSyncedProfile
+            profile={profileOf(signedIn, { course: "Engenharia Civil" })}
+          />,
+        );
+        expect(
+          await within(sidebar()).findByText("Engenharia Civil"),
+        ).toBeVisible();
+        // The shell's own first read is ignored behind the handed-over one.
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        });
+
+        switchTab("visible");
+
+        expect(
+          await within(sidebar()).findByText("Curso relido"),
+        ).toBeVisible();
+      });
+
+      it("keeps the profile a page hands over while a reread is in flight", async () => {
+        const signedIn = signIn();
+        let release: () => void = () => {};
+        const gate = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        serveProfiles(
+          () => HttpResponse.json(profileOf(signedIn)),
+          async () => {
+            await gate;
+            return HttpResponse.json(
+              profileOf(signedIn, { course: "Curso antigo" }),
+            );
+          },
+        );
+        const { user } = renderShell(
+          "/dashboard",
+          <PageWithSyncedProfile
+            profile={profileOf(signedIn, { course: "Engenharia Civil" })}
+          />,
+        );
+        await within(sidebar()).findByText("Ciência da Computação");
+
+        switchTab("visible");
+        await user.click(
+          screen.getByRole("link", { name: "ir para /profile" }),
+        );
+        expect(
+          await within(sidebar()).findByText("Engenharia Civil"),
+        ).toBeVisible();
+
+        release();
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        });
+
+        expect(within(sidebar()).getByText("Engenharia Civil")).toBeVisible();
+        expect(
+          within(sidebar()).queryByText("Curso antigo"),
+        ).not.toBeInTheDocument();
+      });
+
+      it("keeps the reread when the first read answers after it", async () => {
+        const signedIn = signIn();
+        let release: () => void = () => {};
+        const gate = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        serveProfiles(
+          async () => {
+            await gate;
+            return HttpResponse.json(
+              profileOf(signedIn, { course: "Curso antigo" }),
+            );
+          },
+          () =>
+            HttpResponse.json(profileOf(signedIn, { course: "Curso relido" })),
+        );
+        renderShell();
+
+        switchTab("visible");
+        expect(
+          await within(sidebar()).findByText("Curso relido"),
+        ).toBeVisible();
+
+        release();
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        });
+
+        expect(within(sidebar()).getByText("Curso relido")).toBeVisible();
+        expect(
+          within(sidebar()).queryByText("Curso antigo"),
+        ).not.toBeInTheDocument();
+      });
+
+      it("reads nothing for a visitor", async () => {
+        const reads = serveProfiles(() =>
+          HttpResponse.json(profileOf(makeUser())),
+        );
+        renderShell();
+        await screen.findByRole("heading", { name: "Feed" });
+
+        switchTab("visible");
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        });
+
+        expect(reads.count).toBe(0);
+      });
+    });
+
     it("shows the new account's profile, never the previous one's, when the user changes", async () => {
       signIn({ fullName: "Ana Souza" });
       server.use(
@@ -376,15 +568,13 @@ describe("DashboardShell as a layout route", () => {
   });
 
   describe("page options", () => {
-    it("drops Criar uma ação and applies the background only while the page that asks is open", async () => {
+    it("drops Criar uma ação only while the page that asks is open", async () => {
       signIn();
-      const { user, container } = renderShell("/how-it-works");
-      const root = () => container.firstElementChild as HTMLElement;
+      const { user } = renderShell("/how-it-works");
 
       expect(
         screen.queryByRole("button", { name: "Criar uma ação" }),
       ).not.toBeInTheDocument();
-      expect(root().style.backgroundColor).toBe("rgb(224, 246, 246)");
 
       await user.click(
         screen.getByRole("link", { name: "ir para /dashboard" }),
@@ -394,7 +584,6 @@ describe("DashboardShell as a layout route", () => {
       expect(
         screen.getByRole("button", { name: "Criar uma ação" }),
       ).toBeInTheDocument();
-      expect(root().style.backgroundColor).toBe("");
     });
   });
 

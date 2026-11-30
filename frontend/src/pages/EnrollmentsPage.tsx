@@ -12,6 +12,9 @@ import { AttendanceModal } from "@/features/enrollment-management/components/Att
 import { ACTIVITY_REMOVED_MESSAGE } from "@/services/apiError";
 import type { EnrollmentListItem } from "@/services/contracts/enrollment";
 import { PageTitle } from "../components/PageTitle";
+import { PageBackground } from "@/components/PageBackground";
+import { LoadingStatus } from "@/components/LoadingStatus";
+import { Skeleton } from "@/components/Skeleton";
 
 /**
  * Page that displays the list of volunteers enrolled in an activity.
@@ -73,79 +76,88 @@ export function EnrollmentsPage() {
   return (
     <>
       <PageTitle title="Inscritos" />
-      <div className="page-container py-10 space-y-6">
-        <div className="flex items-center gap-4">
-          <BackLink fallbackTo={id ? `/activity/${id}` : "/dashboard"} />
-          <h1 className="text-2xl font-bold text-gray-900">Inscritos</h1>
-        </div>
-
-        {notice && <Alert type="warning" message={notice} />}
-
-        {isLoading && (
-          <p className="text-gray-500 text-center py-12" role="status">
-            Carregando inscritos…
-          </p>
-        )}
-
-        {!isLoading && removed && (
-          <div className="flex flex-col items-start gap-4">
-            <Alert type="warning" message={ACTIVITY_REMOVED_MESSAGE} />
-            <Link
-              to={`/activity/${id}`}
-              className="px-4 py-3 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium transition"
-            >
-              Ver ação
-            </Link>
+      <PageBackground className="w-full flex-1">
+        <div className="page-container py-10 space-y-6">
+          <div className="flex items-center gap-4">
+            <BackLink fallbackTo={id ? `/activity/${id}` : "/dashboard"} />
+            <h1 className="text-2xl font-bold text-gray-900">Inscritos</h1>
           </div>
-        )}
 
-        {!isLoading && !removed && error !== null && error !== undefined && (
-          <div className="space-y-4">
-            <Alert type="error" message={error} />
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => goToPage(page)}
-            >
-              Tentar novamente
-            </Button>
-          </div>
-        )}
+          {notice && <Alert type="warning" message={notice} />}
 
-        {!isLoading && error === null && data && (
-          <>
-            <EnrollmentListHeader
-              total={data.total}
-              totalPresent={data.totalPresent}
-              slots={activity?.slots ?? null}
-              availableSlots={activity?.availableSlots ?? null}
-            />
+          <LoadingStatus
+            isLoading={isLoading}
+            message="Carregando inscritos…"
+          />
 
-            {data.items.length === 0 ? (
-              <div className="text-center py-16 text-gray-500">
-                <p className="text-lg font-medium">Nenhum inscrito ainda.</p>
-                <p className="text-sm mt-1">
-                  Quando alguém se inscrever, aparecerá aqui.
-                </p>
+          <div aria-busy={isLoading} className="space-y-6">
+            {isLoading && <EnrollmentsSkeleton />}
+
+            {!isLoading && removed && (
+              <div className="flex flex-col items-start gap-4">
+                <Alert type="warning" message={ACTIVITY_REMOVED_MESSAGE} />
+                <Link
+                  to={`/activity/${id}`}
+                  className="px-4 py-3 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium transition"
+                >
+                  Ver ação
+                </Link>
               </div>
-            ) : (
+            )}
+
+            {!isLoading && error !== null && error !== undefined && (
+              <div className="space-y-4">
+                <Alert type="error" message={error} />
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={() => goToPage(page)}
+                >
+                  Tentar novamente
+                </Button>
+              </div>
+            )}
+
+            {!isLoading && error === null && data && (
               <>
-                <EnrollmentTable
-                  enrollments={data.items}
-                  onHomologate={
-                    workloadCeiling === undefined ? undefined : openHomologation
-                  }
+                <EnrollmentListHeader
+                  total={data.total}
+                  totalPresent={data.totalPresent}
+                  slots={activity?.slots ?? null}
+                  availableSlots={activity?.availableSlots ?? null}
                 />
-                <Pagination
-                  page={page}
-                  totalPages={totalPages}
-                  onPageChange={goToPage}
-                />
+
+                {data.items.length === 0 ? (
+                  <div className="text-center py-16 text-gray-500">
+                    <p className="text-lg font-medium">
+                      Nenhum inscrito ainda.
+                    </p>
+                    <p className="text-sm mt-1">
+                      Quando alguém se inscrever, aparecerá aqui.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <EnrollmentTable
+                      enrollments={data.items}
+                      onHomologate={
+                        workloadCeiling === undefined
+                          ? undefined
+                          : openHomologation
+                      }
+                    />
+                    <Pagination
+                      page={page}
+                      totalPages={totalPages}
+                      onPageChange={goToPage}
+                    />
+                  </>
+                )}
               </>
             )}
-          </>
-        )}
-      </div>
+          </div>
+        </div>
+      </PageBackground>
 
       {homologating && workloadCeiling !== undefined && (
         <AttendanceModal
@@ -161,5 +173,32 @@ export function EnrollmentsPage() {
         />
       )}
     </>
+  );
+}
+
+/** The list header and the table frame of EnrollmentTable, a few rows deep. */
+function EnrollmentsSkeleton() {
+  return (
+    <div aria-hidden="true" className="space-y-6">
+      <div className="flex items-center gap-6 py-2">
+        <Skeleton className="h-5 w-32" />
+        <Skeleton className="h-4 w-24" />
+      </div>
+      <div className="rounded-xl border border-gray-200 overflow-hidden">
+        <div className="bg-gray-50 px-4 py-3">
+          <Skeleton className="h-3 w-1/2" />
+        </div>
+        <div className="divide-y divide-gray-100 bg-white">
+          {Array.from({ length: 5 }, (_, index) => (
+            <div key={index} className="flex items-center gap-6 px-4 py-3">
+              <Skeleton className="h-4 w-1/4" />
+              <Skeleton className="h-4 w-1/4" />
+              <Skeleton className="h-4 w-1/6" />
+              <Skeleton radius="full" className="h-5 w-16" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }

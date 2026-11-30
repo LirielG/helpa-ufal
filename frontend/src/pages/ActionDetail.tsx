@@ -15,7 +15,9 @@ import { getActionById } from "../features/action-detail/services";
 import { ReportActionButton } from "../features/report/components/ReportActionButton";
 import { ReportActionModal } from "../features/report/ReportActionModal";
 import { useAuth } from "../hooks/useAuth";
-import bgDashboard from "../assets/bg.svg";
+import { PageBackground } from "@/components/PageBackground";
+import { LoadingStatus } from "@/components/LoadingStatus";
+import { Skeleton } from "@/components/Skeleton";
 import type { Activity } from "@/services/contracts/activity";
 import {
   ACTIVITY_REMOVED_MESSAGE,
@@ -48,9 +50,8 @@ function ActionDetailView({ id }: { id: string | undefined }) {
   const [showModal, setShowModal] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
-  // No route tells whether the user already reported this action, so this
-  // only reflects what happened while the page is open; a reload falls back
-  // to the 409 shown by the modal.
+  // Set when a report goes through while the page is open. After a reload the
+  // detail's reportedByMe carries the state instead.
   const [isReported, setIsReported] = useState(false);
 
   // Stable references: the modal's effect depends on onClose.
@@ -185,11 +186,8 @@ function ActionDetailView({ id }: { id: string | undefined }) {
       <PageTitle
         title={isRemoved ? "Ação removida" : (action?.title ?? "Ação")}
       />
-      {isLoading && (
-        <div className="flex-1 flex items-center justify-center min-h-[60vh]">
-          <p className="text-gray-500 text-lg">Carregando...</p>
-        </div>
-      )}
+      <LoadingStatus isLoading={isLoading} message="Carregando..." />
+      {isLoading && <ActionDetailSkeleton />}
 
       {!isLoading && isRemoved && (
         <div className="max-w-2xl mx-auto px-4 py-12 flex flex-col items-start gap-4">
@@ -227,15 +225,7 @@ function ActionDetailView({ id }: { id: string | undefined }) {
             title={action.title}
           />
 
-          <div
-            className="bg-white flex-1"
-            style={{
-              backgroundImage: `url(${bgDashboard})`,
-              backgroundPosition: "top center",
-              backgroundRepeat: "no-repeat",
-              backgroundSize: "cover",
-            }}
-          >
+          <PageBackground className="bg-white flex-1">
             <div className="page-container py-10 flex flex-col gap-8">
               {action.moderation && (
                 <ModerationNotice moderation={action.moderation} />
@@ -283,7 +273,7 @@ function ActionDetailView({ id }: { id: string | undefined }) {
                     isAuthenticated &&
                     user?.id !== action.authorId && (
                       <ReportActionButton
-                        reported={isReported}
+                        reported={isReported || action.reportedByMe === true}
                         onClick={() => setShowReportModal(true)}
                         className="self-center"
                       />
@@ -291,7 +281,7 @@ function ActionDetailView({ id }: { id: string | undefined }) {
                 </div>
               </div>
             </div>
-          </div>
+          </PageBackground>
 
           {showModal && (
             <EnrollmentModal
@@ -324,5 +314,39 @@ function ActionDetailView({ id }: { id: string | undefined }) {
         </>
       )}
     </>
+  );
+}
+
+/** ActionHero's banner over the page's two-column grid. */
+function ActionDetailSkeleton() {
+  return (
+    <div aria-busy="true" className="flex-1 flex flex-col">
+      <div aria-hidden="true" className="flex-1 flex flex-col">
+        <div className="relative w-full min-h-[clamp(16rem,35vh,24rem)] bg-gray-100 flex flex-col justify-end">
+          <div className="page-container pt-6 pb-8 flex flex-col gap-3">
+            <Skeleton radius="full" className="h-6 w-28" />
+            <Skeleton className="h-10 w-2/3" />
+          </div>
+        </div>
+
+        <div className="flex-1 bg-white">
+          <div className="page-container py-10 grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-2 flex flex-col gap-8">
+              <div className="flex flex-col gap-3">
+                <Skeleton className="h-7 w-40" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-3/4" />
+              </div>
+              <Skeleton radius="xl" className="h-56 w-full" />
+            </div>
+            <div className="lg:col-span-1 flex flex-col gap-4">
+              <Skeleton radius="xl" className="h-40 w-full" />
+              <Skeleton radius="xl" className="h-12 w-full" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

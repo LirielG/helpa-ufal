@@ -1,5 +1,4 @@
 import { useLocation } from "react-router";
-import helpaBlueLogoT from "../assets/helpa-logo-blue-text.svg";
 import { HomeLogoLink } from "./HomeLogoLink";
 
 export function Navbar() {
@@ -15,10 +14,7 @@ export function Navbar() {
       }
     >
       <div className="max-w-7xl mx-auto px-4 py-4 flex items-center">
-        <HomeLogoLink
-          src={helpaBlueLogoT}
-          imageClassName="h-10 md:h-12 w-auto"
-        />
+        <HomeLogoLink />
       </div>
     </nav>
   );
