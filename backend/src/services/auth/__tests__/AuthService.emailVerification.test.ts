@@ -224,6 +224,22 @@ describe("AuthService.login — e-mail verification", () => {
     );
   });
 
+  it("still answers 403 when saving the new code fails", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const { service, userCodeRepository } = setup();
+    userCodeRepository.findValid.mockResolvedValue(null);
+    userCodeRepository.save.mockRejectedValue(new Error("db down"));
+
+    const error = await captureError(
+      service.login({ email: "maria@ufal.br", password: PASSWORD }),
+    );
+
+    expectEmailNotVerified(error);
+    expect(consoleError).toHaveBeenCalled();
+  });
+
   it("answers 401, not 403, to a wrong password on an unverified account", async () => {
     const { service, userCodeRepository } = setup();
 

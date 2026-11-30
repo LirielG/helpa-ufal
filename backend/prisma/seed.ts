@@ -42,9 +42,16 @@ export async function seedAdmin() {
       passwordHash,
       userType: UserType.TEACHER,
       isManager: true,
-      // Nobody can receive a code for the admin before the first login.
+      // Created here, not through the sign-up, so no code is ever sent to it.
       emailVerifiedAt: new Date(),
     },
+  });
+
+  // An account someone registered with the admin's e-mail may still be
+  // unconfirmed; the update branch above must not leave it locked out.
+  await prisma.user.updateMany({
+    where: { id: user.id, emailVerifiedAt: null },
+    data: { emailVerifiedAt: new Date() },
   });
 
   await prisma.teacher.upsert({

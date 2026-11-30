@@ -109,7 +109,14 @@ class AuthService implements IAuthService {
         "EMAIL_VERIFICATION",
         new Date(),
       );
-      if (!pending) await this._issueVerificationCode(user);
+      // The 403 is what sends the visitor to the code screen, where the
+      // resend covers a code that failed to go out; a 500 would leave them
+      // stuck on the login instead.
+      if (!pending) {
+        await this._issueVerificationCode(user).catch((error) =>
+          console.error("[AuthService] Verification code issue failed:", error),
+        );
+      }
 
       throw new CustomError(403, "Email address not verified.", {
         code: "EMAIL_NOT_VERIFIED",
