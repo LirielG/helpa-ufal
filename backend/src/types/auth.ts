@@ -4,6 +4,7 @@ export type AuthenticatedUser = {
   id: string;
   userType: UserType;
   isManager: boolean;
+  tokenVersion: number;
 };
 
 export type UserResponse = {
@@ -17,6 +18,6 @@ export type UserResponse = {
 };
 
 export type AuthorizeOptions = {
-  userTypes?: UserType[] | "all";
+  userTypes?: UserType[];
   manager?: boolean;
 };

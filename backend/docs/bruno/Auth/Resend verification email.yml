@@ -1,0 +1,119 @@
+info:
+  name: Resend verification email
+  type: http
+  seq: 8
+  tags:
+    - Auth
+
+http:
+  method: POST
+  url: "{{baseUrl}}/auth/verify-email/resend"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "maria@ufal.br"
+      }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+examples:
+  - name: 204 - Request accepted
+    description: Always answered, whether the e-mail has an unconfirmed account, a confirmed one or none. A code is sent only to an unconfirmed account.
+    request:
+      url: "{{baseUrl}}/auth/verify-email/resend"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "email": "maria@ufal.br"
+          }
+    response:
+      status: 204
+      statusText: No Content
+      body:
+        type: text
+        data: ""
+  - name: 400 - Validation error
+    description: The e-mail is missing or malformed.
+    request:
+      url: "{{baseUrl}}/auth/verify-email/resend"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "email": "maria"
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "status": 400,
+            "code": "VALIDATION_ERROR",
+            "message": "Validation error.",
+            "errors": [
+              {
+                "field": "email",
+                "code": "VALIDATION_ERROR",
+                "message": "Invalid email address"
+              }
+            ]
+          }
+  - name: 429 Too many requests
+    description: 5 requests per IP every 15 minutes, and 3 requests per e-mail address every hour from any IP, counted apart from `POST /auth/forgot-password`. Both count addresses with and without an account. General client and instance quotas also apply.
+    response:
+      status: 429
+      statusText: Too Many Requests
+      headers:
+        - name: Content-Type
+          value: application/json; charset=utf-8
+        - name: Retry-After
+          value: "900"
+      body:
+        type: json
+        data: |-
+          {
+            "status": 429,
+            "code": "TOO_MANY_REQUESTS",
+            "message": "Too many requests. Please try again later."
+          }
+  - name: 500 - Internal error
+    description: Internal server error.
+    response:
+      status: 500
+      statusText: Internal Server Error
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "status": 500,
+            "code": "INTERNAL_ERROR",
+            "message": "Internal server error."
+          }
+
+docs: |-
+  Sends a new code to confirm the e-mail of an unconfirmed account.
+
+  **Authentication:** public.
+
+  - The answer is the same 204 for an e-mail without an account or already confirmed, so the route does not reveal which addresses are registered or confirmed. The response does not wait for the e-mail to be delivered.
+  - The e-mail is matched after `trim` and lowercasing, like the login.
+  - The new code replaces the pending one: the previous code stops working, and the count of wrong attempts starts over. It is valid for 24 hours.
+
+  Pagination, envelope and error format follow [api-conventions.md](../../api-conventions.md).

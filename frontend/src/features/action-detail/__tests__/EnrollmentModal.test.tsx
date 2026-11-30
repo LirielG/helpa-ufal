@@ -1,0 +1,519 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { useState } from "react";
+import { render, screen, waitFor } from "@/test/render";
+import { http, HttpResponse, server } from "@/test/http";
+import { makeActionDetail } from "@/test/factories";
+import { EnrollmentModal } from "../components/EnrollmentModal";
+
+const API = process.env.VITE_API_URL || "http://localhost:3333/api";
+
+function EnrollmentDialogExample() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button onClick={() => setOpen(true)}>Inscrever-se</button>
+      {open && (
+        <EnrollmentModal
+          action={makeActionDetail()}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+describe("EnrollmentModal", () => {
+  beforeEach(() => {
+    // Reset handlers before each test
+    server.resetHandlers();
+  });
+
+  describe("successful enrollment", () => {
+    it.each([201, 200])(
+      "shows toast, notifies parent and closes after PUT returns %i",
+      async (status) => {
+        const action = makeActionDetail({ id: "act-123" });
+        const onClose = vi.fn();
+        const onSuccess = vi.fn();
+
+        server.use(
+          http.put(`${API}/activities/act-123/enrollments/me`, () =>
+            HttpResponse.json(
+              {
+                id: "enrollment-1",
+                activityId: action.id,
+                userId: "user-1",
+                status: "APPROVED",
+                attendanceConfirmed: null,
+                confirmedWorkloadHours: 0,
+                createdAt: "2026-09-11T00:00:00.000Z",
+                updatedAt: "2026-09-11T00:00:00.000Z",
+              },
+              { status },
+            ),
+          ),
+        );
+
+        const { user } = render(
+          <EnrollmentModal
+            action={action}
+            onClose={onClose}
+            onSuccess={onSuccess}
+          />,
+        );
+
+        expect(screen.getByText("Confirmar inscrição")).toBeInTheDocument();
+
+        const confirmButton = screen.getByRole("button", {
+          name: /Confirmar/i,
+        });
+        await user.click(confirmButton);
+
+        await waitFor(() => {
+          expect(onClose).toHaveBeenCalledOnce();
+        });
+        expect(onSuccess).toHaveBeenCalledOnce();
+        expect(
+          await screen.findByText("Inscrição realizada."),
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByText("Oba! Você está dentro!"),
+        ).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole("button", { name: /Voltar para o feed/i }),
+        ).not.toBeInTheDocument();
+      },
+    );
+
+    it("shows loading state during request", async () => {
+      const action = makeActionDetail({ id: "act-456" });
+      const onClose = vi.fn();
+      server.use(
+        http.put(`${API}/activities/act-456/enrollments/me`, async () => {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          return new HttpResponse(null, { status: 201 });
+        }),
+      );
+
+      const { user } = render(
+        <EnrollmentModal action={action} onClose={onClose} />,
+      );
+
+      const confirmButton = screen.getByRole("button", { name: /Confirmar/i });
+      await user.click(confirmButton);
+
+      await waitFor(() => {
+        expect(screen.getByText("Carregando...")).toBeInTheDocument();
+      });
+
+      await waitFor(() => {
+        expect(onClose).toHaveBeenCalledOnce();
+      });
+    });
+  });
+
+  describe("409 Conflict errors", () => {
+    it("displays pt-BR message for 'not open for enrollment'", async () => {
+      const action = makeActionDetail({ id: "act-409-1" });
+      server.use(
+        http.put(`${API}/activities/act-409-1/enrollments/me`, () =>
+          HttpResponse.json(
+            {
+              message: "Activity is not open for enrollment.",
+              code: "ACTIVITY_NOT_OPEN_FOR_ENROLLMENT",
+            },
+            { status: 409 },
+          ),
+        ),
+      );
+
+      const { user } = render(
+        <EnrollmentModal action={action} onClose={vi.fn()} />,
+      );
+
+      await user.click(screen.getByRole("button", { name: /Confirmar/i }));
+
+      await waitFor(() => {
+        expect(
+          screen.getByText("As inscrições para esta ação não estão abertas."),
+        ).toBeInTheDocument();
+      });
+
+      expect(
+        screen.getByRole("button", { name: /Tentar novamente/i }),
+      ).toBeInTheDocument();
+    });
+
+    it("displays pt-BR message for 'no available slots'", async () => {
+      const action = makeActionDetail({ id: "act-409-3" });
+      server.use(
+        http.put(`${API}/activities/act-409-3/enrollments/me`, () =>
+          HttpResponse.json(
+            {
+              message: "No available slots for this activity.",
+              code: "NO_AVAILABLE_SLOTS",
+            },
+            { status: 409 },
+          ),
+        ),
+      );
+
+      const { user } = render(
+        <EnrollmentModal action={action} onClose={vi.fn()} />,
+      );
+
+      await user.click(screen.getByRole("button", { name: /Confirmar/i }));
+
+      await waitFor(() => {
+        expect(
+          screen.getByText("Esta ação não tem mais vagas disponíveis."),
+        ).toBeInTheDocument();
+      });
+    });
+  });
+
+  describe("404 Not Found", () => {
+    it("displays pt-BR message when activity is not found", async () => {
+      const action = makeActionDetail({ id: "act-404" });
+      server.use(
+        http.put(`${API}/activities/act-404/enrollments/me`, () =>
+          HttpResponse.json(
+            { message: "Activity not found." },
+            { status: 404 },
+          ),
+        ),
+      );
+
+      const { user } = render(
+        <EnrollmentModal action={action} onClose={vi.fn()} />,
+      );
+
+      await user.click(screen.getByRole("button", { name: /Confirmar/i }));
+
+      await waitFor(() => {
+        expect(
+          screen.getByText(/A ação não foi encontrada/),
+        ).toBeInTheDocument();
+      });
+    });
+  });
+
+  describe("Connection failures", () => {
+    it.each([0, 500])(
+      "displays connection error (%i) and provides retry option",
+      async (status) => {
+        const action = makeActionDetail({ id: "act-net" });
+        server.use(
+          http.put(`${API}/activities/act-net/enrollments/me`, () =>
+            status === 0
+              ? HttpResponse.error()
+              : new HttpResponse(null, { status }),
+          ),
+        );
+
+        const { user } = render(
+          <EnrollmentModal action={action} onClose={vi.fn()} />,
+        );
+
+        await user.click(screen.getByRole("button", { name: /Confirmar/i }));
+
+        await waitFor(() => {
+          expect(
+            screen.getByText(/Não foi possível conectar ao servidor/),
+          ).toBeInTheDocument();
+        });
+
+        const retryButton = screen.getByRole("button", {
+          name: /Tentar novamente/i,
+        });
+        expect(retryButton).toBeInTheDocument();
+
+        // Clicking retry should return to confirm step
+        await user.click(retryButton);
+        expect(screen.getByText("Confirmar inscrição")).toBeInTheDocument();
+      },
+    );
+
+    it("enables retry after network error without locking button", async () => {
+      const action = makeActionDetail({ id: "act-net2" });
+      server.use(
+        http.put(`${API}/activities/act-net2/enrollments/me`, () =>
+          HttpResponse.error(),
+        ),
+      );
+
+      const { user } = render(
+        <EnrollmentModal action={action} onClose={vi.fn()} />,
+      );
+
+      await user.click(screen.getByRole("button", { name: /Confirmar/i }));
+
+      await waitFor(() => {
+        expect(
+          screen.getByText(/Não foi possível conectar ao servidor/),
+        ).toBeInTheDocument();
+      });
+
+      const retryButton = screen.getByRole("button", {
+        name: /Tentar novamente/i,
+      });
+      expect(retryButton).not.toBeDisabled();
+    });
+  });
+
+  describe("401 Unauthorized", () => {
+    it("does not display error message for 401 (lets session middleware redirect)", async () => {
+      const action = makeActionDetail({ id: "act-401" });
+      server.use(
+        http.put(`${API}/activities/act-401/enrollments/me`, () =>
+          HttpResponse.json({ message: "No token provided." }, { status: 401 }),
+        ),
+      );
+
+      const { user } = render(
+        <EnrollmentModal action={action} onClose={vi.fn()} />,
+      );
+
+      await user.click(screen.getByRole("button", { name: /Confirmar/i }));
+
+      // Verify that the error step is not shown
+      // (The session middleware should handle the redirect)
+      await waitFor(() => {
+        // Should not show error message
+        expect(
+          screen.queryByText(/Erro|Failed|Error/i),
+        ).not.toBeInTheDocument();
+      });
+    });
+  });
+
+  describe("Server errors", () => {
+    it("does not expose internal server error details", async () => {
+      const action = makeActionDetail({ id: "act-generic-err" });
+      server.use(
+        http.put(`${API}/activities/act-generic-err/enrollments/me`, () => {
+          return HttpResponse.json(
+            { message: "Raw JavaScript Error Message" },
+            { status: 500 },
+          );
+        }),
+      );
+
+      const { user } = render(
+        <EnrollmentModal action={action} onClose={vi.fn()} />,
+      );
+
+      await user.click(screen.getByRole("button", { name: /Confirmar/i }));
+
+      await waitFor(() => {
+        expect(
+          screen.getByText(
+            "Não foi possível conectar ao servidor. Tente novamente.",
+          ),
+        ).toBeInTheDocument();
+      });
+      expect(
+        screen.queryByText("Raw JavaScript Error Message"),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  describe("Double-click prevention", () => {
+    it("prevents multiple requests from double-clicking confirm button", async () => {
+      const action = makeActionDetail({ id: "act-dblclick" });
+      const onClose = vi.fn();
+      let requestCount = 0;
+
+      server.use(
+        http.put(`${API}/activities/act-dblclick/enrollments/me`, async () => {
+          requestCount += 1;
+          // Simulate a slow request to allow double-click attempt
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          return new HttpResponse(null, { status: 201 });
+        }),
+      );
+
+      const { user } = render(
+        <EnrollmentModal action={action} onClose={onClose} />,
+      );
+
+      const confirmButton = screen.getByRole("button", { name: /Confirmar/i });
+
+      // Attempt double-click
+      await user.click(confirmButton);
+      await user.click(confirmButton);
+
+      // Wait for requests to complete
+      await waitFor(() => {
+        expect(onClose).toHaveBeenCalledOnce();
+      });
+
+      // Verify only one request was made
+      expect(requestCount).toBe(1);
+    });
+
+    it("disables confirm button during submission", async () => {
+      const action = makeActionDetail({ id: "act-disable" });
+      const onClose = vi.fn();
+      server.use(
+        http.put(`${API}/activities/act-disable/enrollments/me`, async () => {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          return new HttpResponse(null, { status: 201 });
+        }),
+      );
+
+      const { user } = render(
+        <EnrollmentModal action={action} onClose={onClose} />,
+      );
+
+      const confirmButton = screen.getByRole("button", { name: /Confirmar/i });
+      expect(confirmButton).not.toBeDisabled();
+
+      await user.click(confirmButton);
+
+      // Button should be disabled during request
+      expect(confirmButton).toBeDisabled();
+
+      // Wait for success
+      await waitFor(() => {
+        expect(onClose).toHaveBeenCalledOnce();
+      });
+    });
+  });
+
+  describe("Modal interactions", () => {
+    it("uses the latest close callback without moving focus on a parent render", async () => {
+      const action = makeActionDetail();
+      const previousClose = vi.fn();
+      const currentClose = vi.fn();
+      const { user, rerender } = render(
+        <EnrollmentModal action={action} onClose={previousClose} />,
+      );
+      await waitFor(() =>
+        expect(
+          screen.getByRole("button", { name: /^Cancelar$/i }),
+        ).toHaveFocus(),
+      );
+      await user.tab();
+      const confirm = screen.getByRole("button", { name: /Confirmar/i });
+      expect(confirm).toHaveFocus();
+
+      rerender(<EnrollmentModal action={action} onClose={currentClose} />);
+      await new Promise(requestAnimationFrame);
+
+      expect(confirm).toHaveFocus();
+      expect(document.body.style.overflow).toBe("hidden");
+      await user.keyboard("{Escape}");
+      expect(previousClose).not.toHaveBeenCalled();
+      expect(currentClose).toHaveBeenCalledOnce();
+    });
+
+    it.each(["", "scroll"])(
+      "moves focus inside on open and restores the opener and overflow %j on close",
+      async (overflow) => {
+        const previousOverflow = document.body.style.overflow;
+        document.body.style.overflow = overflow;
+        const view = render(<EnrollmentDialogExample />);
+
+        try {
+          const opener = screen.getByRole("button", { name: "Inscrever-se" });
+          await view.user.click(opener);
+
+          expect(document.body.style.overflow).toBe("hidden");
+          await waitFor(() =>
+            expect(
+              screen.getByRole("button", { name: /^Cancelar$/i }),
+            ).toHaveFocus(),
+          );
+          await view.user.keyboard("{Escape}");
+
+          expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+          expect(opener).toHaveFocus();
+          expect(document.body.style.overflow).toBe(overflow);
+        } finally {
+          view.unmount();
+          document.body.style.overflow = previousOverflow;
+        }
+      },
+    );
+
+    it("exposes a modal dialog named by its confirmation title", () => {
+      render(<EnrollmentModal action={makeActionDetail()} onClose={vi.fn()} />);
+
+      expect(
+        screen.getByRole("dialog", { name: "Confirmar inscrição" }),
+      ).toHaveAttribute("aria-modal", "true");
+    });
+
+    it("ignores Escape during enrollment and allows it again after a failure", async () => {
+      let release = () => {};
+      const responseReady = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      server.use(
+        http.put(`${API}/activities/act-pending/enrollments/me`, async () => {
+          await responseReady;
+          return HttpResponse.error();
+        }),
+      );
+      const onClose = vi.fn();
+      const { user } = render(
+        <EnrollmentModal
+          action={makeActionDetail({ id: "act-pending" })}
+          onClose={onClose}
+        />,
+      );
+
+      try {
+        await user.click(screen.getByRole("button", { name: /Confirmar/i }));
+        await user.keyboard("{Escape}");
+        expect(onClose).not.toHaveBeenCalled();
+      } finally {
+        release();
+      }
+
+      await screen.findByText(/Não foi possível conectar ao servidor/);
+      expect(
+        screen.getByRole("dialog", { name: "Erro ao realizar inscrição" }),
+      ).toHaveAttribute("aria-modal", "true");
+      await user.keyboard("{Escape}");
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it("closes when Escape is pressed", async () => {
+      const onClose = vi.fn();
+      const { user } = render(
+        <EnrollmentModal action={makeActionDetail()} onClose={onClose} />,
+      );
+
+      await user.keyboard("{Escape}");
+
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it("calls onClose when cancel button is clicked", async () => {
+      const action = makeActionDetail();
+      const onClose = vi.fn();
+
+      const { user } = render(
+        <EnrollmentModal action={action} onClose={onClose} />,
+      );
+
+      const cancelButton = screen.getByRole("button", { name: /^Cancelar$/i });
+      await user.click(cancelButton);
+
+      expect(onClose).toHaveBeenCalled();
+    });
+
+    it("displays action details in confirm step", async () => {
+      const action = makeActionDetail({
+        title: "Workshop de React",
+        startDate: "2026-10-15",
+      });
+
+      render(<EnrollmentModal action={action} onClose={vi.fn()} />);
+
+      expect(screen.getByText("Workshop de React")).toBeInTheDocument();
+    });
+  });
+});

@@ -1,0 +1,171 @@
+import { useState } from "react";
+import { Button } from "@/components/Button";
+import { Menu, X } from "lucide-react";
+import { useLocation, useNavigate } from "react-router";
+import { HeaderLogo } from "@/components/HeaderLogo";
+import { HeaderNavMenu, HeaderNavTabs } from "@/components/HeaderNav";
+import { useAuth } from "@/hooks/useAuth";
+import type { ReturnToState } from "@/routes/GuestRoute";
+import {
+  DESKTOP_SIDEBAR_ID,
+  HEADER_LABELS,
+} from "@/features/dashboard/constants";
+
+interface SiteHeaderProps {
+  /** Opens the drawer, below lg. */
+  onToggleSidebar?: () => void;
+  /** Collapses or reopens the sidebar, from lg up. */
+  onToggleDesktopSidebar?: () => void;
+  desktopSidebarCollapsed?: boolean;
+}
+
+export function SiteHeader({
+  onToggleSidebar,
+  onToggleDesktopSidebar,
+  desktopSidebarCollapsed = false,
+}: SiteHeaderProps) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { isAuthenticated } = useAuth();
+  const [mobileGuestMenuOpen, setMobileGuestMenuOpen] = useState(false);
+
+  const goToLogin = () =>
+    navigate("/login", { state: { from: location } satisfies ReturnToState });
+
+  const goToRegister = () =>
+    navigate("/register", {
+      state: { from: location } satisfies ReturnToState,
+    });
+
+  if (isAuthenticated) {
+    return (
+      <header className="bg-white border-b border-gray-200 sticky top-0 z-40 h-16 md:h-20 flex items-center">
+        <div className="w-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            {onToggleSidebar && (
+              <button
+                type="button"
+                onClick={onToggleSidebar}
+                className="lg:hidden p-2 rounded-lg text-gray-700 hover:bg-gray-100 cursor-pointer"
+                aria-label={HEADER_LABELS.openSidebarAriaLabel}
+              >
+                <Menu className="size-6" />
+              </button>
+            )}
+
+            {/* A separate button from lg up: there it collapses the sidebar
+                instead of opening the drawer, and CSS alone decides which one
+                shows. */}
+            {onToggleDesktopSidebar && (
+              <button
+                type="button"
+                onClick={onToggleDesktopSidebar}
+                className="hidden lg:inline-flex p-2 rounded-lg text-gray-700 hover:bg-gray-100 cursor-pointer"
+                aria-expanded={!desktopSidebarCollapsed}
+                aria-controls={DESKTOP_SIDEBAR_ID}
+                aria-label={
+                  desktopSidebarCollapsed
+                    ? HEADER_LABELS.openSidebarAriaLabel
+                    : HEADER_LABELS.collapseSidebarAriaLabel
+                }
+              >
+                <Menu className="size-6" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => navigate("/dashboard")}
+              className="shrink-0 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A]"
+              aria-label={HEADER_LABELS.homeAriaLabel}
+            >
+              <HeaderLogo />
+            </button>
+          </div>
+        </div>
+      </header>
+    );
+  }
+
+  return (
+    <header className="bg-white border-b border-gray-200 sticky top-0 z-40">
+      <div className="max-w-[1280px] w-full mx-auto px-4 sm:px-6 lg:px-12 h-16 md:h-20 flex items-center justify-between gap-4">
+        <button
+          type="button"
+          onClick={() => navigate("/")}
+          className="shrink-0 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A]"
+          aria-label={HEADER_LABELS.homeAriaLabel}
+        >
+          <HeaderLogo />
+        </button>
+
+        <HeaderNavTabs label="Navegação principal" onSelect={navigate} />
+
+        <div className="hidden md:flex items-center gap-3">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={goToLogin}
+          >
+            {HEADER_LABELS.login}
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={goToRegister}
+          >
+            {HEADER_LABELS.register}
+          </Button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setMobileGuestMenuOpen((prev) => !prev)}
+          aria-expanded={mobileGuestMenuOpen}
+          aria-label="Menu de navegação"
+          className="md:hidden p-2 rounded-lg text-gray-700 hover:bg-gray-100 cursor-pointer"
+        >
+          {mobileGuestMenuOpen ? (
+            <X className="size-6" />
+          ) : (
+            <Menu className="size-6" />
+          )}
+        </button>
+      </div>
+
+      {mobileGuestMenuOpen && (
+        <div className="md:hidden bg-white border-t border-gray-100 px-4 pt-2 pb-4 flex flex-col gap-3">
+          <HeaderNavMenu
+            label="Navegação mobile"
+            onSelect={(path) => {
+              setMobileGuestMenuOpen(false);
+              navigate(path);
+            }}
+          />
+          <div className="flex gap-2 pt-2 border-t border-gray-100">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={goToLogin}
+              className="flex-1"
+            >
+              {HEADER_LABELS.login}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={goToRegister}
+              className="flex-1"
+            >
+              {HEADER_LABELS.register}
+            </Button>
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}
