@@ -404,3 +404,80 @@ describe("EnvSchema — SMTP and MAIL_FROM", () => {
     expect(parsed.SMTP_HOST).toBe("smtp.ethereal.email");
   });
 });
+
+describe("EnvSchema — GMAIL_* variables", () => {
+  const gmailEnv = {
+    GMAIL_CLIENT_ID: "client-id",
+    GMAIL_CLIENT_SECRET: "client-secret",
+    GMAIL_REFRESH_TOKEN: "refresh-token",
+  };
+  const productionGmailEnv = {
+    ...minimalEnv,
+    ...gmailEnv,
+    NODE_ENV: "production",
+    MAIL_FROM: "Helpa <helpa.ufal@gmail.com>",
+  };
+
+  it("leaves the GMAIL_* variables undefined when unset", () => {
+    const parsed = EnvSchema.parse({ ...minimalEnv });
+
+    expect(parsed.GMAIL_CLIENT_ID).toBeUndefined();
+    expect(parsed.GMAIL_CLIENT_SECRET).toBeUndefined();
+    expect(parsed.GMAIL_REFRESH_TOKEN).toBeUndefined();
+  });
+
+  it("accepts the GMAIL_* variables and MAIL_FROM in production without any SMTP variable", () => {
+    const parsed = EnvSchema.parse(productionGmailEnv);
+
+    expect(parsed.GMAIL_REFRESH_TOKEN).toBe("refresh-token");
+    expect(parsed.SMTP_HOST).toBeUndefined();
+  });
+
+  it("still requires MAIL_FROM in production with the GMAIL_* variables", () => {
+    const { MAIL_FROM: _omitted, ...rest } = productionGmailEnv;
+
+    const result = EnvSchema.safeParse(rest);
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([
+      ["MAIL_FROM"],
+    ]);
+  });
+
+  it("rejects production without the GMAIL_* variables and without the SMTP variables", () => {
+    const result = EnvSchema.safeParse({
+      ...minimalEnv,
+      NODE_ENV: "production",
+      MAIL_FROM: "Helpa <helpa.ufal@gmail.com>",
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([
+      ["SMTP_HOST"],
+      ["SMTP_USER"],
+      ["SMTP_PASS"],
+    ]);
+  });
+
+  it.each(["development", "production"])(
+    "rejects a partial GMAIL_* set with NODE_ENV=%s, naming the missing variables",
+    (nodeEnv) => {
+      const result = EnvSchema.safeParse({
+        ...minimalEnv,
+        NODE_ENV: nodeEnv,
+        MAIL_FROM: "Helpa <helpa.ufal@gmail.com>",
+        SMTP_HOST: "smtp.gmail.com",
+        SMTP_USER: "helpa.ufal@gmail.com",
+        SMTP_PASS: "app-password",
+        GMAIL_CLIENT_ID: "client-id",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error?.issues.map((issue) => issue.path)).toEqual([
+        ["GMAIL_CLIENT_SECRET"],
+        ["GMAIL_REFRESH_TOKEN"],
+      ]);
+      expect(result.error?.issues[0]?.message).toContain("GMAIL_CLIENT_SECRET");
+    },
+  );
+});
