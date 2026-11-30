@@ -1,6 +1,7 @@
 import { z } from "zod";
 import dotenv from "dotenv";
 import { FULL_NAME_MAX_LENGTH } from "@/schemas/common/FieldLimits.js";
+import { parseMailbox } from "@/utils/mailbox.js";
 
 if (process.env["NODE_ENV"]) {
   dotenv.config({ path: `.env.${process.env["NODE_ENV"]}`, quiet: true });
@@ -122,24 +123,52 @@ const BaseEnvSchema = z.object({
   // Kept apart from SMTP_USER: providers such as Brevo log in with an
   // internal address, while the sender must be a verified one.
   MAIL_FROM: z.string().min(1).optional(),
+  // When set, e-mail goes through Brevo's HTTPS API instead of SMTP, for
+  // hosts that block outbound SMTP ports. It is the API key, not the SMTP
+  // password.
+  BREVO_API_KEY: z.string().min(1).optional(),
 });
 
-const PRODUCTION_MAIL_VARIABLES = [
+const PRODUCTION_SMTP_VARIABLES = [
   "SMTP_HOST",
   "SMTP_USER",
   "SMTP_PASS",
-  "MAIL_FROM",
 ] as const;
 
 export const EnvSchema = BaseEnvSchema.superRefine((value, ctx) => {
+  // The API takes the sender's name and address as separate fields, so
+  // MAIL_FROM must be splittable before the first send.
+  if (
+    value.BREVO_API_KEY !== undefined &&
+    value.MAIL_FROM !== undefined &&
+    parseMailbox(value.MAIL_FROM) === null
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["MAIL_FROM"],
+      message:
+        'MAIL_FROM must be "Name <email>" or an e-mail address when BREVO_API_KEY is set.',
+    });
+  }
+
   if (value.NODE_ENV !== "production") return;
 
-  for (const variable of PRODUCTION_MAIL_VARIABLES) {
+  if (value.MAIL_FROM === undefined) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["MAIL_FROM"],
+      message: "MAIL_FROM is required when NODE_ENV=production.",
+    });
+  }
+
+  const requiredSmtpVariables =
+    value.BREVO_API_KEY === undefined ? PRODUCTION_SMTP_VARIABLES : [];
+  for (const variable of requiredSmtpVariables) {
     if (value[variable] === undefined) {
       ctx.addIssue({
         code: "custom",
         path: [variable],
-        message: `${variable} is required when NODE_ENV=production.`,
+        message: `${variable} is required when NODE_ENV=production without BREVO_API_KEY.`,
       });
     }
   }

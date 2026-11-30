@@ -5,6 +5,8 @@ import {
   type EmailTemplateCode,
   type EmailTemplateVars,
 } from "@/services/email/templates/index.js";
+import { env } from "@/config/env.js";
+import BrevoApiTransport from "@/services/email/transport/BrevoApiTransport.js";
 import type { IEmailTransport } from "@/services/email/transport/IEmailTransport.js";
 import NodemailerTransport from "@/services/email/transport/NodemailerTransport.js";
 
@@ -12,11 +14,21 @@ type Props = {
   transport?: IEmailTransport;
 };
 
+function createDefaultTransport(): IEmailTransport {
+  if (env.BREVO_API_KEY !== undefined) {
+    return new BrevoApiTransport({
+      apiKey: env.BREVO_API_KEY,
+      from: env.MAIL_FROM,
+    });
+  }
+  return new NodemailerTransport();
+}
+
 class EmailService implements IEmailService {
   private _transport: IEmailTransport;
 
   constructor(props?: Props) {
-    this._transport = props?.transport ?? new NodemailerTransport();
+    this._transport = props?.transport ?? createDefaultTransport();
   }
 
   // Rejects when delivery fails; callers decide whether to wait or just log.

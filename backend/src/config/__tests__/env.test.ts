@@ -404,3 +404,77 @@ describe("EnvSchema — SMTP and MAIL_FROM", () => {
     expect(parsed.SMTP_HOST).toBe("smtp.ethereal.email");
   });
 });
+
+describe("EnvSchema — BREVO_API_KEY", () => {
+  const productionApiEnv = {
+    ...minimalEnv,
+    NODE_ENV: "production",
+    BREVO_API_KEY: "xkeysib-test",
+    MAIL_FROM: "Helpa <no-reply@helpa.ufal.br>",
+  };
+
+  it("leaves BREVO_API_KEY undefined when unset", () => {
+    expect(EnvSchema.parse({ ...minimalEnv }).BREVO_API_KEY).toBeUndefined();
+  });
+
+  it("accepts BREVO_API_KEY and MAIL_FROM in production without any SMTP variable", () => {
+    const parsed = EnvSchema.parse(productionApiEnv);
+
+    expect(parsed.BREVO_API_KEY).toBe("xkeysib-test");
+    expect(parsed.SMTP_HOST).toBeUndefined();
+  });
+
+  it("still requires MAIL_FROM in production with BREVO_API_KEY", () => {
+    const { MAIL_FROM: _omitted, ...rest } = productionApiEnv;
+
+    const result = EnvSchema.safeParse(rest);
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([
+      ["MAIL_FROM"],
+    ]);
+  });
+
+  it("rejects production without BREVO_API_KEY and without the SMTP variables", () => {
+    const { BREVO_API_KEY: _omitted, ...rest } = productionApiEnv;
+
+    const result = EnvSchema.safeParse(rest);
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([
+      ["SMTP_HOST"],
+      ["SMTP_USER"],
+      ["SMTP_PASS"],
+    ]);
+  });
+
+  it.each(["development", "production"])(
+    "rejects a MAIL_FROM the API cannot split with NODE_ENV=%s",
+    (nodeEnv) => {
+      const result = EnvSchema.safeParse({
+        ...productionApiEnv,
+        NODE_ENV: nodeEnv,
+        MAIL_FROM: "Helpa",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.path).toEqual(["MAIL_FROM"]);
+      expect(result.error?.issues[0]?.message).toContain("BREVO_API_KEY");
+    },
+  );
+
+  it("accepts a bare e-mail in MAIL_FROM with BREVO_API_KEY", () => {
+    const parsed = EnvSchema.parse({
+      ...productionApiEnv,
+      MAIL_FROM: "no-reply@helpa.ufal.br",
+    });
+
+    expect(parsed.MAIL_FROM).toBe("no-reply@helpa.ufal.br");
+  });
+
+  it("does not check the MAIL_FROM format without BREVO_API_KEY", () => {
+    const parsed = EnvSchema.parse({ ...minimalEnv, MAIL_FROM: "Helpa" });
+
+    expect(parsed.MAIL_FROM).toBe("Helpa");
+  });
+});

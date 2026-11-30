@@ -1,6 +1,31 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import EmailService from "@/services/email/EmailService.js";
+import BrevoApiTransport from "@/services/email/transport/BrevoApiTransport.js";
 import type { IEmailTransport } from "@/services/email/transport/IEmailTransport.js";
+import NodemailerTransport from "@/services/email/transport/NodemailerTransport.js";
+
+const envOverrides = vi.hoisted(
+  (): { BREVO_API_KEY?: string; MAIL_FROM?: string } => ({}),
+);
+
+vi.mock("@/config/env.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/config/env.js")>();
+  return {
+    env: new Proxy(original.env, {
+      get: (target, key: string) =>
+        key in envOverrides
+          ? envOverrides[key as keyof typeof envOverrides]
+          : target[key as keyof typeof target],
+    }),
+  };
+});
+
+vi.mock("@/services/email/transport/BrevoApiTransport.js", () => ({
+  default: vi.fn(),
+}));
+vi.mock("@/services/email/transport/NodemailerTransport.js", () => ({
+  default: vi.fn(),
+}));
 
 function fakeTransport(
   send: IEmailTransport["send"] = vi.fn().mockResolvedValue(undefined),
@@ -50,5 +75,35 @@ describe("EmailService", () => {
         firstName: "Maria",
       }),
     ).rejects.toBe(failure);
+  });
+
+  describe("default transport", () => {
+    afterEach(() => {
+      delete envOverrides.BREVO_API_KEY;
+      delete envOverrides.MAIL_FROM;
+      vi.clearAllMocks();
+    });
+
+    it("uses the Brevo API when BREVO_API_KEY is set", () => {
+      envOverrides.BREVO_API_KEY = "xkeysib-test";
+      envOverrides.MAIL_FROM = "Helpa <no-reply@helpa.ufal.br>";
+
+      new EmailService();
+
+      expect(BrevoApiTransport).toHaveBeenCalledWith({
+        apiKey: "xkeysib-test",
+        from: "Helpa <no-reply@helpa.ufal.br>",
+      });
+      expect(NodemailerTransport).not.toHaveBeenCalled();
+    });
+
+    it("uses SMTP when BREVO_API_KEY is not set", () => {
+      envOverrides.BREVO_API_KEY = undefined;
+
+      new EmailService();
+
+      expect(NodemailerTransport).toHaveBeenCalledTimes(1);
+      expect(BrevoApiTransport).not.toHaveBeenCalled();
+    });
   });
 });
