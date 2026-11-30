@@ -20,8 +20,6 @@ export function getReportErrorMessage(error: ApiError): string | null {
       return "Você não pode denunciar uma ação que você criou.";
     case 404:
       return "A ação não foi encontrada. Ela pode ter sido removida.";
-    case 409:
-      return "Você já denunciou esta ação.";
     default:
       return "Não foi possível registrar a denúncia. Tente novamente.";
   }
@@ -29,5 +27,5 @@ export function getReportErrorMessage(error: ApiError): string | null {
 
 /** Whether sending the same report again could succeed. */
 export function isRetryableReportError(error: ApiError): boolean {
-  return ![403, 404, 409].includes(error.status);
+  return ![403, 404].includes(error.status);
 }
