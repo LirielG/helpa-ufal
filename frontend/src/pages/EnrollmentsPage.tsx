@@ -62,8 +62,11 @@ export function EnrollmentsPage() {
     reloadActivity();
   };
 
+  // The reload lands on the removed state; an earlier stale notice would only
+  // contradict it.
   const handleRemoved = () => {
     setHomologating(null);
+    setNotice(null);
     void goToPage(page);
   };
 

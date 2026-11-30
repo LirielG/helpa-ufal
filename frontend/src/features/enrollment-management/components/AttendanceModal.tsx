@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
+import { Modal, ModalBody, ModalHeader } from "@/components/Modal";
 import { ACTIVITY_REMOVED_MESSAGE } from "@/services/apiError";
 import type {
   ConfirmAttendanceRequest,

@@ -106,6 +106,32 @@ describe("useEnrollments", () => {
   });
 });
 
+describe("useEnrollments removed activity", () => {
+  it("drops the loaded list and reports the removal instead of an error", async () => {
+    let calls = 0;
+    server.use(
+      http.get(`${API}/activities/:id/enrollments`, () => {
+        calls += 1;
+        return calls === 1
+          ? listOf("Inscrito", 1)
+          : HttpResponse.json(
+              { message: "Activity removed.", code: "ACTIVITY_REMOVED" },
+              { status: 410 },
+            );
+      }),
+    );
+
+    const { result } = renderHook(() => useEnrollments("act-1"));
+    await waitFor(() => expect(result.current.data).not.toBeNull());
+
+    await act(() => result.current.goToPage(2));
+
+    expect(result.current.removed).toBe(true);
+    expect(result.current.data).toBeNull();
+    expect(result.current.error).toBeNull();
+  });
+});
+
 describe("useEnrollments page count", () => {
   it("takes totalPages from the API instead of computing it", async () => {
     // 25 over a limit of 20 would give 2 pages; only the field can say 9.
