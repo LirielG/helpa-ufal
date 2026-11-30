@@ -673,3 +673,58 @@ describe("pending reset code and PATCH /users/me", () => {
     ).toEqual([{ type: "EMAIL_VERIFICATION" }]);
   });
 });
+
+describe("POST /auth/reset-password — e-mail confirmation", () => {
+  // A reset code reaches the account only through its inbox, so using it
+  // proves the e-mail as well as a verification code would.
+  it("confirms an unverified account, which then signs in without another code", async () => {
+    const { user } = await createStudent({ emailVerifiedAt: null });
+    await prisma.userCode.create({
+      data: {
+        userId: user.id,
+        type: "EMAIL_VERIFICATION",
+        tokenHash: hashUserCode("ABCDEFGH"),
+        expiresAt: new Date(Date.now() + 60 * 60_000),
+      },
+    });
+    const code = await requestCode(user.email);
+
+    await request(app)
+      .post(resetUrl)
+      .send({ email: user.email, code, newPassword: NEW_PASSWORD })
+      .expect(204);
+
+    const updated = await prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+    });
+    expect(updated.emailVerifiedAt).not.toBeNull();
+    expect(
+      await prisma.userCode.count({
+        where: { userId: user.id, type: "EMAIL_VERIFICATION" },
+      }),
+    ).toBe(0);
+    send.mockClear();
+    await login(user.email, NEW_PASSWORD).expect(200);
+    expect(send).not.toHaveBeenCalledWith(
+      user.email,
+      "emailVerificationCode",
+      expect.anything(),
+    );
+  });
+
+  it("keeps the confirmation date of an account already verified", async () => {
+    const verifiedAt = new Date("2026-01-15T10:00:00.000Z");
+    const { user } = await createStudent({ emailVerifiedAt: verifiedAt });
+    const code = await requestCode(user.email);
+
+    await request(app)
+      .post(resetUrl)
+      .send({ email: user.email, code, newPassword: NEW_PASSWORD })
+      .expect(204);
+
+    const updated = await prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+    });
+    expect(updated.emailVerifiedAt).toEqual(verifiedAt);
+  });
+});

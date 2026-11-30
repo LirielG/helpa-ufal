@@ -41,8 +41,9 @@ export interface IUserCodeRepository {
     maxAttempts: number,
     lockedUntil: Date,
   ): Promise<void>;
-  // Consumes a valid password reset code and sets the new password in one
-  // transaction. Returns null when the code is expired, used or replaced.
+  // Consumes a valid password reset code, sets the new password and confirms
+  // the e-mail if not yet verified, in one transaction. Returns null when the
+  // code is expired, used or replaced.
   resetPassword(
     id: string,
     tokenHash: string,

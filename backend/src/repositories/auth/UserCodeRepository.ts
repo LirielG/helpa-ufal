@@ -114,6 +114,16 @@ class UserCodeRepository implements IUserCodeRepository {
       const { count } = await tx.userCode.deleteMany({ where });
       if (count === 0) return null;
 
+      // The reset code reached the account through its inbox, so it proves
+      // the e-mail too. An account already verified keeps its original date.
+      await tx.user.updateMany({
+        where: { id: code.userId, emailVerifiedAt: null },
+        data: { emailVerifiedAt: now },
+      });
+      await tx.userCode.deleteMany({
+        where: { userId: code.userId, type: "EMAIL_VERIFICATION" },
+      });
+
       // A new password revokes every token issued before it.
       return tx.user.update({
         where: { id: code.userId },
