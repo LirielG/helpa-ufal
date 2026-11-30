@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate } from "react-router";
+import type { MouseEvent } from "react";
 import {
   Clock,
   Home,
@@ -28,6 +29,18 @@ interface DashboardSidebarProps {
   profile?: UserProfile | null;
   profileError?: boolean;
   onRetryProfile?: () => void;
+}
+
+// A click with a modifier key or a non-primary button opens the link in
+// another tab; the current tab stays where it was, drawer included.
+function isPlainLeftClick(event: MouseEvent) {
+  return (
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
 }
 
 const ACTION_SUB_ITEMS: Array<{ id: ActionSubTab; label: string }> = [
@@ -81,16 +94,8 @@ export function DashboardSidebar({
 
   const isHelpActive = location.pathname === "/how-it-works";
 
-  const handleNavigate = (path: string) => {
-    onCloseMobile?.();
-    navigate(path);
-  };
-
-  // Switching lists inside /my-activities replaces the entry, so Back leaves
-  // the page instead of walking through every filter clicked.
-  const handleActionSubNavigate = (tab: ActionSubTab) => {
-    onCloseMobile?.();
-    navigate(`/my-activities?filter=${tab}`, { replace: isMyActivities });
+  const closeDrawerOnPlainClick = (event: MouseEvent) => {
+    if (isPlainLeftClick(event)) onCloseMobile?.();
   };
 
   const handleLogout = async () => {
@@ -127,7 +132,7 @@ export function DashboardSidebar({
             <Link
               to="/profile"
               aria-label="Abrir meu perfil"
-              onClick={() => onCloseMobile?.()}
+              onClick={closeDrawerOnPlainClick}
               className="group flex items-center gap-3 min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A]"
             >
               <div className="size-11 sm:size-12 lg:size-[57px] rounded-full bg-[#002147] text-white border border-[#1D4ED8]/20 flex items-center justify-center text-sm sm:text-base lg:text-lg font-bold shrink-0 overflow-hidden">
@@ -208,9 +213,9 @@ export function DashboardSidebar({
           </div>
 
           <nav aria-label="Navegação principal" className="flex flex-col gap-1">
-            <button
-              type="button"
-              onClick={() => handleNavigate("/dashboard")}
+            <Link
+              to="/dashboard"
+              onClick={closeDrawerOnPlainClick}
               aria-current={isHomeActive ? "page" : undefined}
               className={`w-full flex items-center gap-3 px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-lg text-[13px] lg:text-sm leading-[17px] tracking-[0.5px] lg:tracking-[0.7px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A] ${
                 isHomeActive ? activeMainItemClass : inactiveMainItemClass
@@ -218,7 +223,7 @@ export function DashboardSidebar({
             >
               <Home className="size-4 lg:size-[19px] shrink-0" />
               <span>{SIDEBAR_LABELS.home}</span>
-            </button>
+            </Link>
 
             <div className="flex flex-col">
               <button
@@ -252,19 +257,23 @@ export function DashboardSidebar({
                       const isSubActive = activeSubTab === subItem.id;
 
                       return (
-                        <button
+                        // Switching lists inside /my-activities replaces the
+                        // entry, so Back leaves the page instead of walking
+                        // through every filter clicked.
+                        <Link
                           key={subItem.id}
-                          type="button"
-                          onClick={() => handleActionSubNavigate(subItem.id)}
+                          to={`/my-activities?filter=${subItem.id}`}
+                          replace={isMyActivities}
+                          onClick={closeDrawerOnPlainClick}
                           aria-current={isSubActive ? "page" : undefined}
-                          className={`w-full text-left px-2.5 lg:px-3 py-1.5 lg:py-2 rounded-md text-xs lg:text-sm leading-[17px] tracking-[0.5px] lg:tracking-[0.7px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A] ${
+                          className={`block w-full text-left px-2.5 lg:px-3 py-1.5 lg:py-2 rounded-md text-xs lg:text-sm leading-[17px] tracking-[0.5px] lg:tracking-[0.7px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A] ${
                             isSubActive
                               ? "bg-[#00579A]/35 text-white font-semibold"
                               : "text-[#44474E] font-medium hover:bg-gray-200/50"
                           }`}
                         >
                           {subItem.label}
-                        </button>
+                        </Link>
                       );
                     })}
                   </div>
@@ -272,9 +281,9 @@ export function DashboardSidebar({
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => handleNavigate("/profile")}
+            <Link
+              to="/profile"
+              onClick={closeDrawerOnPlainClick}
               aria-current={isPersonalDataActive ? "page" : undefined}
               className={`w-full flex items-center gap-3 px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-lg text-[13px] lg:text-sm leading-[17px] tracking-[0.5px] lg:tracking-[0.7px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A] ${
                 isPersonalDataActive
@@ -284,11 +293,11 @@ export function DashboardSidebar({
             >
               <IdCard className="size-4 lg:size-[18px] shrink-0" />
               <span>{SIDEBAR_LABELS.personalData}</span>
-            </button>
+            </Link>
 
-            <button
-              type="button"
-              onClick={() => handleNavigate("/my-certificates")}
+            <Link
+              to="/my-certificates"
+              onClick={closeDrawerOnPlainClick}
               aria-current={isCertificatesActive ? "page" : undefined}
               className={`w-full flex items-center gap-3 px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-lg text-[13px] lg:text-sm leading-[17px] tracking-[0.5px] lg:tracking-[0.7px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A] ${
                 isCertificatesActive
@@ -298,12 +307,12 @@ export function DashboardSidebar({
             >
               <BadgeCheck className="size-4 lg:size-5 shrink-0" />
               <span>{SIDEBAR_LABELS.certificates}</span>
-            </button>
+            </Link>
 
             {user?.isManager && (
-              <button
-                type="button"
-                onClick={() => handleNavigate("/moderation")}
+              <Link
+                to="/moderation"
+                onClick={closeDrawerOnPlainClick}
                 aria-current={isModerationActive ? "page" : undefined}
                 className={`w-full flex items-center gap-3 px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-lg text-[13px] lg:text-sm leading-[17px] tracking-[0.5px] lg:tracking-[0.7px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A] ${
                   isModerationActive
@@ -313,16 +322,16 @@ export function DashboardSidebar({
               >
                 <AlertTriangle className="size-4 lg:size-5 text-[#C00F0C] shrink-0" />
                 <span>{SIDEBAR_LABELS.reports}</span>
-              </button>
+              </Link>
             )}
           </nav>
         </div>
       </div>
 
       <div className="p-3 sm:p-3.5 lg:p-4 bg-white border-t border-gray-100 flex flex-col gap-1 shrink-0">
-        <button
-          type="button"
-          onClick={() => handleNavigate("/how-it-works")}
+        <Link
+          to="/how-it-works"
+          onClick={closeDrawerOnPlainClick}
           aria-current={isHelpActive ? "page" : undefined}
           className={`w-full flex items-center gap-3 px-3.5 lg:px-4 py-2 lg:py-2.5 rounded-lg text-[13px] lg:text-sm leading-[17px] tracking-[0.5px] lg:tracking-[0.7px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00579A] ${
             isHelpActive ? activeMainItemClass : inactiveMainItemClass
@@ -330,7 +339,7 @@ export function DashboardSidebar({
         >
           <HelpCircle className="size-4 lg:size-[17px] shrink-0" />
           <span>{SIDEBAR_LABELS.help}</span>
-        </button>
+        </Link>
 
         <button
           type="button"

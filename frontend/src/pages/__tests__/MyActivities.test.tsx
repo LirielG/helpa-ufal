@@ -82,9 +82,11 @@ describe("MyActivities page", () => {
 
     // Must not have horizontal sub-tabs
     const main = screen.getByRole("main");
-    expect(
-      within(main).queryByRole("button", { name: "Atividades Concluídas" }),
-    ).toBeNull();
+    for (const role of ["button", "link"]) {
+      expect(
+        within(main).queryByRole(role, { name: "Atividades Concluídas" }),
+      ).toBeNull();
+    }
   });
 
   it("normalizes an invalid filter to enrolled with replace", async () => {

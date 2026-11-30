@@ -557,7 +557,7 @@ describe("DashboardShell as a layout route", () => {
       });
 
       await user.click(
-        within(drawer).getByRole("button", { name: "Dados Pessoais" }),
+        within(drawer).getByRole("link", { name: "Dados Pessoais" }),
       );
 
       expect(

@@ -125,7 +125,7 @@ describe("AppRoutes", () => {
         name: "Menu lateral do usuário",
       });
       expect(
-        within(aside).getByRole("button", { name: /Certificados/i }),
+        within(aside).getByRole("link", { name: /Certificados/i }),
       ).toHaveAttribute("aria-current", "page");
     });
 
@@ -375,7 +375,7 @@ describe("AppRoutes", () => {
 
       expect(await findDashboard()).toBeInTheDocument();
 
-      await user.click(screen.getByRole("button", { name: /ajuda/i }));
+      await user.click(screen.getByRole("link", { name: /ajuda/i }));
 
       expect(
         await screen.findByRole("heading", { name: /como o helpa funciona/i }),
@@ -610,7 +610,7 @@ describe("AppRoutes", () => {
       );
 
       await user.click(
-        screen.getByRole("button", { name: "Atividades Gerenciadas" }),
+        screen.getByRole("link", { name: "Atividades Gerenciadas" }),
       );
 
       await waitFor(() =>

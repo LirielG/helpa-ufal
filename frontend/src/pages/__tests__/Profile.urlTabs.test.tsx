@@ -94,9 +94,11 @@ describe("Profile tab in the URL and legacy redirects", () => {
     // Profile should not contain any sub-tabs or actions tab inside main
     const main = screen.getByRole("main");
     expect(within(main).queryByRole("button", { name: "Ações" })).toBeNull();
-    expect(
-      within(main).queryByRole("button", { name: "Atividades Inscritas" }),
-    ).toBeNull();
+    for (const role of ["button", "link"]) {
+      expect(
+        within(main).queryByRole(role, { name: "Atividades Inscritas" }),
+      ).toBeNull();
+    }
   });
 
   it.each(["xyz", "certificates"])(
